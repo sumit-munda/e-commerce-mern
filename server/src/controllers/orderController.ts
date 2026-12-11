@@ -1,29 +1,32 @@
-import { Request } from "express";
+import mongoose from "mongoose";
+import { redis, redisTTL } from "../config/redis.js";
 import { TryCatch } from "../middlewares/errorMiddleware.js";
-import { PostOrderRequestBody } from "../types/types.js";
 import { orders } from "../models/orderModel.js";
-import {
-  invalidateCache,
-  nodeCacheFun,
-  reduceStock,
-} from "../utils/features.js";
+import { users } from "../models/userModel.js";
+import { invalidateCache } from "../utils/features.js";
 import ErrorHandler from "../utils/utilityClass.js";
-import { nodeCache, redis, redisTTL } from "../app.js";
+import {
+  createOrderFromPayment,
+  OrderServiceError,
+} from "../services/orderService.js";
 
 export const getUserOrders = TryCatch(async (req, res, next) => {
-  const { id: user } = req.query;
+  const user = req.auth?.uid;
+
+  if (!user) {
+    return next(new ErrorHandler("Please login first", 401));
+  }
+
   const key = `user-orders-${user}`;
 
   let userOrders;
-  userOrders = await redis.get(key);
+  const cachedOrders = await redis.get(key);
 
-  // if (nodeCache.has(key)) userOrders = JSON.parse(nodeCache.get(key) as string);
-
-  if (userOrders) userOrders = JSON.parse(userOrders);
-  else {
+  if (cachedOrders) {
+    userOrders = JSON.parse(cachedOrders);
+  } else {
     userOrders = await orders.find({ user });
 
-    // nodeCache.set(key, JSON.stringify(userOrders));
     await redis.setex(key, redisTTL, JSON.stringify(userOrders));
   }
 
@@ -39,14 +42,8 @@ export const getAllOrders = TryCatch(async (req, res, next) => {
   let allOrders;
   allOrders = await redis.get(key);
 
-  // if (nodeCache.has(key)) allOrders = JSON.parse(nodeCache.get(key) as string);
-
   if (allOrders) allOrders = JSON.parse(allOrders);
   else {
-    // allOrders = await nodeCacheFun(key, () =>
-    //   orders.find().populate("user", "name")
-    // );
-
     allOrders = await orders.find().populate("user", "name");
     await redis.setex(key, redisTTL, JSON.stringify(allOrders));
   }
@@ -59,17 +56,41 @@ export const getAllOrders = TryCatch(async (req, res, next) => {
 
 export const getSingleOrder = TryCatch(async (req, res, next) => {
   const { id } = req.params;
+  const authenticatedUID = req.auth?.uid;
+
+  if (!authenticatedUID) {
+    return next(new ErrorHandler("Please login first", 401));
+  }
+
+  if (!mongoose.isValidObjectId(id)) {
+    return next(new ErrorHandler("Invalid order ID", 400));
+  }
+
+  const orderRecord = await orders.findById(id);
+
+  if (!orderRecord) {
+    return next(new ErrorHandler("Order not found", 404));
+  }
+
+  if (String(orderRecord.user) !== authenticatedUID) {
+    const requestingUser = await users.findById(authenticatedUID);
+
+    if (!requestingUser || requestingUser.role !== "admin") {
+      return next(new ErrorHandler("Access denied", 403));
+    }
+  }
+
   const key = `order-${id}`;
+  const cachedOrder = await redis.get(key);
 
   let order;
-  order = await redis.get(key);
 
-  // if (nodeCache.has(key)) order = JSON.parse(nodeCache.get(key) as string);
-  if (order) order = JSON.parse(order);
-  else {
+  if (cachedOrder) {
+    order = JSON.parse(cachedOrder);
+  } else {
     order = await orders.findById(id).populate("user", "name");
+
     if (!order) return next(new ErrorHandler("Order not found", 404));
-    // nodeCache.set(key, JSON.stringify(order));
 
     await redis.setex(key, redisTTL, JSON.stringify(order));
   }
@@ -80,55 +101,73 @@ export const getSingleOrder = TryCatch(async (req, res, next) => {
   });
 });
 
-export const postOrder = TryCatch(
-  async (req: Request<{}, {}, PostOrderRequestBody>, res, next) => {
-    const {
-      shippingInfo,
-      orderItems,
-      user,
-      subtotal,
-      tax,
-      shippingCharges,
-      discount,
-      total,
-    } = req.body;
+export const postOrder = TryCatch(async (req, res, next) => {
+  const userId = req.auth?.uid;
+  const { paymentIntentId } = req.body;
 
-    if (!shippingInfo || !orderItems || !user || !subtotal || !tax || !total)
-      return next(new ErrorHandler("Please enter all fields", 400));
-
-    const order = await orders.create({
-      shippingInfo,
-      orderItems,
-      user,
-      subtotal,
-      tax,
-      shippingCharges,
-      discount,
-      total,
-    });
-
-    await reduceStock(orderItems);
-    await invalidateCache({
-      product: true,
-      order: true,
-      admin: true,
-      userId: user,
-      productId: order.orderItems.map((i) => String(i.productId)),
-    });
-
-    res.status(201).json({
-      success: true,
-      message: "Order placed successfully",
-    });
+  if (!userId) {
+    return next(new ErrorHandler("Please login first", 401));
   }
-);
+
+  if (typeof paymentIntentId !== "string" || !paymentIntentId.trim()) {
+    return next(new ErrorHandler("Invalid payment information", 400));
+  }
+
+  try {
+    const result = await createOrderFromPayment(paymentIntentId.trim(), userId);
+
+    // Invalidate affected caches only when a new order was created.
+    if (result.created) {
+      await invalidateCache({
+        product: true,
+        order: true,
+        admin: true,
+        userId,
+        orderId: String(result.order._id),
+        productId: result.order.orderItems.map((item) =>
+          String(item.productId),
+        ),
+      });
+    }
+
+    res.status(result.created ? 201 : 200).json({
+      success: true,
+      message: result.created
+        ? "Order placed successfully"
+        : "Order already placed successfully",
+    });
+  } catch (error) {
+    if (error instanceof OrderServiceError) {
+      const status =
+        error.code === "ACCESS_DENIED"
+          ? 403
+          : error.code === "QUOTE_UNAVAILABLE" ||
+              error.code === "PAYMENT_VERIFICATION_FAILED" ||
+              error.code === "PAYMENT_REFUNDED"
+            ? 400
+            : error.code === "INSUFFICIENT_STOCK"
+              ? 409
+              : 500;
+
+      return next(new ErrorHandler(error.message, status));
+    }
+
+    throw error;
+  }
+});
 
 export const processOrder = TryCatch(async (req, res, next) => {
   const { id } = req.params;
 
+  if (!mongoose.isValidObjectId(id)) {
+    return next(new ErrorHandler("Invalid order ID", 400));
+  }
+
   const order = await orders.findById(id);
 
-  if (!order) return next(new ErrorHandler("Order not found", 404));
+  if (!order) {
+    return next(new ErrorHandler("Order not found", 404));
+  }
 
   switch (order.status) {
     case "Processing":
@@ -139,12 +178,12 @@ export const processOrder = TryCatch(async (req, res, next) => {
       order.status = "Delivered";
       break;
 
-    default:
-      order.status = "Delivered";
-      break;
+    case "Delivered":
+      return next(new ErrorHandler("Order is already delivered", 400));
   }
 
   await order.save();
+
   await invalidateCache({
     product: false,
     order: true,
@@ -162,11 +201,18 @@ export const processOrder = TryCatch(async (req, res, next) => {
 export const deleteOrder = TryCatch(async (req, res, next) => {
   const { id } = req.params;
 
+  if (!mongoose.isValidObjectId(id)) {
+    return next(new ErrorHandler("Invalid order ID", 400));
+  }
+
   const order = await orders.findById(id);
 
-  if (!order) return next(new ErrorHandler("Order not found", 404));
+  if (!order) {
+    return next(new ErrorHandler("Order not found", 404));
+  }
 
   await order.deleteOne();
+
   await invalidateCache({
     product: false,
     order: true,

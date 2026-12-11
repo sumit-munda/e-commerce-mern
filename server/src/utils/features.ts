@@ -1,10 +1,9 @@
 import mongoose from "mongoose";
-import { nodeCache, redis } from "../app.js";
+import { redis } from "../config/redis.js";
 import { products } from "../models/productModel.js";
-import { InvalidateCacheProps, OrderItemType } from "../types/types.js";
+import type { InvalidateCacheProps, OrderItemType } from "../types/types.js";
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import { reviews } from "../models/reviewModel.js";
-import { Redis } from "ioredis";
 
 // * getBase64 is typically used to convert uploaded image files to base64 format
 const getBase64 = (file: Express.Multer.File) =>
@@ -41,14 +40,6 @@ export const deleteFromCloudinary = async (publicIds: string[]) => {
   await Promise.all(promises);
 };
 
-export const connectRedis = () => {
-  const redis = new Redis(process.env.REDIS_URI!);
-
-  redis.on("connect", () => console.log("Redis Connected"));
-  redis.on("error", (e) => console.log("Redis Error", e));
-  return redis;
-};
-
 export const invalidateCache = async ({
   product,
   order,
@@ -59,7 +50,7 @@ export const invalidateCache = async ({
   productId,
 }: InvalidateCacheProps) => {
   if (review) {
-    await redis.del([`reveiws-${productId}`]);
+    await redis.del([`reviews-${productId}`]);
   }
   if (product) {
     const productKeys: string[] = [
@@ -75,7 +66,6 @@ export const invalidateCache = async ({
       productId.forEach((i) => {
         productKeys.push(`product-${i}`);
       });
-    // nodeCache.del(productKeys);
 
     await redis.del(productKeys);
   }
@@ -87,12 +77,10 @@ export const invalidateCache = async ({
       `order-${orderId}`,
     ];
 
-    // nodeCache.del(orderKeys);
     await redis.del(orderKeys);
   }
 
   if (admin) {
-    // nodeCache.del([
     await redis.del([
       "admin-stats",
       "admin-pie-charts",
@@ -113,20 +101,6 @@ export const reduceStock = async (orderItems: OrderItemType[]) => {
   }
 };
 
-export const nodeCacheFun = async <T>(
-  key: string,
-  fetcher: () => Promise<T>
-): Promise<T> => {
-  if (nodeCache.has(key)) {
-    const cached = nodeCache.get(key) as string;
-    return JSON.parse(cached) as T;
-  } else {
-    const value = await fetcher();
-    nodeCache.set(key, JSON.stringify(value));
-    return value;
-  }
-};
-
 export const calculatePercentage = (thisMonth: number, lastMonth: number) => {
   if (lastMonth === 0) return thisMonth * 100;
   const percentage = (thisMonth / lastMonth) * 100;
@@ -141,7 +115,7 @@ export const getInventories = async ({
   productsCount: number;
 }) => {
   const categoriesCountPromise = categories.map((category) =>
-    products.countDocuments({ category })
+    products.countDocuments({ category }),
   );
 
   const categoriesCount = await Promise.all(categoriesCountPromise);
@@ -150,7 +124,10 @@ export const getInventories = async ({
 
   categories.forEach((category, i) => {
     categoryCount.push({
-      [category]: Math.round(categoriesCount[i] / productsCount) * 100,
+      [category]:
+        productsCount > 0
+          ? Math.round((categoriesCount[i] / productsCount) * 100)
+          : 0,
     });
   });
 

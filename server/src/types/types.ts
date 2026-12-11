@@ -5,10 +5,7 @@ export interface PostUserRequestBody {
   name: string;
   email: string;
   photo: string;
-  gender: string;
-  role: string;
-  _id: string;
-  dob: Date;
+ _id: string;
 }
 
 export interface Photo {
@@ -28,7 +25,7 @@ export interface PostProductRequestBody extends Document {
 export type ControllerType = (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) => Promise<void>;
 
 export type SearchRequestQuery = {

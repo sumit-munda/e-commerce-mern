@@ -13,22 +13,22 @@ import {
   postReview,
   updateProduct,
 } from "../controllers/productController.js";
-import { adminOnly } from "../middlewares/authMiddleware.js";
+import { adminOnly, authenticate } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
 router.get("/", getAllProducts);
 router.get("/latest", getLatestProducts);
 router.get("/categories", getAllCategories);
-router.get("/admin-products",adminOnly,  getAdminProducts);
+router.get("/admin-products",authenticate,adminOnly,  getAdminProducts);
 
-router.post("/", adminOnly, multiUpload, postProduct);
+router.post("/", authenticate,adminOnly, multiUpload, postProduct);
 
 router
   .route("/:id")
   .get(getSingleProduct)
-  .put(adminOnly, multiUpload, updateProduct)
-  .delete(adminOnly, deleteProduct);
+  .put(authenticate,adminOnly, multiUpload, updateProduct)
+  .delete(authenticate, adminOnly, deleteProduct);
 
 router.route("/reviews/:id").get(getAllReviewsOfProdcuts).post(postReview);
 

@@ -1,6 +1,6 @@
 import { Request } from "express";
 import { TryCatch } from "../middlewares/errorMiddleware.js";
-import {
+import type {
   BaseQuery,
   Photo,
   PostProductRequestBody,
@@ -8,7 +8,7 @@ import {
 } from "../types/types.js";
 import { products } from "../models/productModel.js";
 import ErrorHandler from "../utils/utilityClass.js";
-import { nodeCache, redis, redisTTL } from "../app.js";
+import { redis, redisTTL } from "../config/redis.js";
 import {
   deleteFromCloudinary,
   findAverageRating,
@@ -18,27 +18,20 @@ import {
 import { Types } from "mongoose";
 import { reviews } from "../models/reviewModel.js";
 import { users } from "../models/userModel.js";
-// import { faker } from "@faker-js/faker";
 
 // * Revalidate on New, Update, Delete Product & on New Order
 export const getLatestProducts = TryCatch(async (req, res, next) => {
   let latestProducts;
   latestProducts = await redis.get("latest-products");
 
-  // if (nodeCache.has("latest-products"))
-
-  if (latestProducts)
-    // latestProducts = JSON.parse(nodeCache.get("latest-products") as string);
-
-    latestProducts = JSON.parse(latestProducts);
+  if (latestProducts) latestProducts = JSON.parse(latestProducts);
   else {
     latestProducts = await products.find({}).sort({ createdAt: -1 }).limit(5);
 
-    // nodeCache.set("latest-products", JSON.stringify(latestProducts));
     await redis.setex(
       "latest-products",
       redisTTL,
-      JSON.stringify(latestProducts)
+      JSON.stringify(latestProducts),
     );
   }
 
@@ -53,14 +46,9 @@ export const getAllCategories = TryCatch(async (req, res, next) => {
 
   categories = await redis.get("categories");
 
-  // if (nodeCache.has("categories"))
-  if (categories)
-    // categories = JSON.parse(nodeCache.get("categories") as string);
-
-    categories = JSON.parse(categories);
+  if (categories) categories = JSON.parse(categories);
   else {
     categories = await products.distinct("category");
-    // nodeCache.set("categories", JSON.stringify(categories));
 
     await redis.setex("categories", redisTTL, JSON.stringify(categories));
   }
@@ -76,18 +64,14 @@ export const getAdminProducts = TryCatch(async (req, res, next) => {
 
   adminProducts = await redis.get("admin-products");
 
-  // if (nodeCache.has("admin-products"))
-  if (adminProducts)
-    // adminProducts = JSON.parse(nodeCache.get("admin-products") as string);
-    adminProducts = JSON.parse(adminProducts);
+  if (adminProducts) adminProducts = JSON.parse(adminProducts);
   else {
     adminProducts = await products.find({});
-    // nodeCache.set("admin-products", JSON.stringify(adminProducts));
 
     await redis.setex(
       "admin-products",
       redisTTL,
-      JSON.stringify(adminProducts)
+      JSON.stringify(adminProducts),
     );
   }
 
@@ -100,21 +84,17 @@ export const getAdminProducts = TryCatch(async (req, res, next) => {
 export const getSingleProduct = TryCatch(async (req, res, next) => {
   let product;
   const id = req.params.id;
-const key = `product-${id}`
+  const key = `product-${id}`;
 
   product = await redis.get(key);
 
-  // if (nodeCache.has(`product-${id}`)) {
   if (product) {
-    // product = JSON.parse(nodeCache.get(`product-${id}`) as string);
-
     product = JSON.parse(product);
   } else {
     product = await products.findById(id);
 
     if (!product) return next(new ErrorHandler("Product not found", 404));
 
-    // nodeCache.set(`product-${id}`, JSON.stringify(product));
     await redis.setex(key, redisTTL, JSON.stringify(product));
   }
 
@@ -175,7 +155,11 @@ export const getAllProducts = TryCatch(
 
       totalPages = Math.ceil(filteredOnlyProducts.length / limit);
 
-      await redis.setex(key, 30, JSON.stringify({ products, totalPages }));
+      await redis.setex(
+        key,
+        30,
+        JSON.stringify({ products: allProducts, totalPages }),
+      );
     }
 
     res.status(200).json({
@@ -183,7 +167,7 @@ export const getAllProducts = TryCatch(
       allProducts,
       totalPages,
     });
-  }
+  },
 );
 
 export const postProduct = TryCatch(
@@ -222,7 +206,7 @@ export const postProduct = TryCatch(
       success: true,
       message: "Product added successfully",
     });
-  }
+  },
 );
 
 export const updateProduct = TryCatch(async (req, res, next) => {
@@ -330,7 +314,7 @@ export const getAllReviewsOfProdcuts = TryCatch(async (req, res, next) => {
 
 export const postReview = TryCatch(async (req, res, next) => {
   const user = await users.findById(req.query.id);
-  if (!user) return next(new ErrorHandler("Not logged in", 404));
+  if (!user) return next(new ErrorHandler("Not logged in", 401));
 
   const product = await products.findById(req.params.id);
   if (!product) return next(new ErrorHandler("Product not found", 404));
@@ -385,7 +369,7 @@ export const deleteReview = TryCatch(async (req, res, next) => {
 
   const isAuthenticUser = review.user.toString() === user._id.toString();
 
-  if (!isAuthenticUser) return next(new ErrorHandler("Not authorized", 401));
+  if (!isAuthenticUser) return next(new ErrorHandler("Not authorized", 403));
 
   await review.deleteOne();
 
@@ -412,33 +396,3 @@ export const deleteReview = TryCatch(async (req, res, next) => {
     message: "Review Deleted",
   });
 });
-
-// const generateRandomProducts = async (count: number = 10) => {
-//   const randomProducts = [];
-
-//   for (let i = 0; i < count; i++) {
-//     const product = {
-//       name: faker.commerce.productName(),
-//       photo: "uploads\\406b30fb-8deb-4da7-a87c-6e381bf1db3f.jpeg",
-//       price: faker.commerce.price({ min: 1500, max: 80000, dec: 0 }),
-//       stock: faker.commerce.price({ min: 0, max: 100, dec: 0 }),
-//       category: faker.commerce.department(),
-//       createdAt: new Date(faker.date.past()),
-//       updatedAt: new Date(faker.date.recent()),
-//       __v: 0,
-//     };
-//     randomProducts.push(product);
-//   }
-
-//   await products.create(randomProducts);
-//   console.log({ success: true });
-// };
-
-// const deleteRandomProducts = async (count: number = 10) => {
-//   const randomProducts = await products.find({}).skip(2);
-//   for (let i = 0; i < randomProducts.length; i++) {
-//     const product = randomProducts[i];
-//     await product.deleteOne();
-//   }
-//   console.log({ success: true });
-// };

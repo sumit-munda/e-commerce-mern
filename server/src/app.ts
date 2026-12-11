@@ -1,18 +1,17 @@
-import express from "express";
-import userRoutes from "./routes/userRoutes.js";
-import productRoutes from "./routes/productRoutes.js";
-import paymentRoutes from "./routes/paymentRoutes.js";
-import orderRoutes from "./routes/orderRoutes.js";
-import dashboardRoutes from "./routes/dashboardRoutes.js";
-import "dotenv/config";
-import { errorMiddleware } from "./middlewares/errorMiddleware.js";
-import connectToDB from "./config/db.js";
-import NodeCache from "node-cache";
-import morgan from "morgan";
-import Stripe from "stripe";
-import cors from "cors";
 import { v2 as cloudinary } from "cloudinary";
-import { connectRedis } from "./utils/features.js";
+import cors from "cors";
+import "dotenv/config";
+import express from "express";
+import morgan from "morgan";
+import connectToDB from "./config/db.js";
+import { stripeWebhook } from "./controllers/webhookController.js";
+import { errorMiddleware } from "./middlewares/errorMiddleware.js";
+import dashboardRoutes from "./routes/dashboardRoutes.js";
+import orderRoutes from "./routes/orderRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
+import productRoutes from "./routes/productRoutes.js";
+import userRoutes from "./routes/userRoutes.js";
+import { redis } from "./config/redis.js";
 
 cloudinary.config({
   cloud_name: process.env.CLOUD_NAME,
@@ -20,26 +19,40 @@ cloudinary.config({
   api_secret: process.env.CLOUD_API_SECRET,
 });
 
-export const stripe = new Stripe(process.env.STRIPE_KEY as string);
-
-export const nodeCache = new NodeCache();
-
 const app = express();
 const PORT = process.env.PORT || 5000;
-export const redisTTL = process.env.REDIS_TTL || 60 * 60 * 4;
 
-connectToDB();
-export const redis = connectRedis();
+app.post(
+  "/api/v1/payment/webhook",
+  express.raw({ type: "application/json" }),
+  stripeWebhook,
+);
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan("dev"));
+
+const allowedOrigins = (process.env.CLIENT_URL ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (allowedOrigins.length === 0) {
+  throw new Error("CLIENT_URL must contain at least one allowed origin.");
+}
+
 app.use(
   cors({
-    origin: [process.env.CLIENT_URL!],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Origin not allowed by CORS"));
+      }
+    },
     methods: ["GET", "POST", "PUT", "DELETE"],
     credentials: true,
-  })
+  }),
 );
 
 app.use("/api/v1/users", userRoutes);
@@ -48,8 +61,12 @@ app.use("/api/v1/orders", orderRoutes);
 app.use("/api/v1/payment", paymentRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 
-app.get("/api/v1", (req, res) => {
-  res.send("Testing API...");
+app.get("/api/v1/health", (req, res) => {
+  res.status(200).json({
+    status: "ok",
+    uptime: process.uptime(),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.use("/uploads", express.static("uploads"));
@@ -57,11 +74,15 @@ app.use(errorMiddleware);
 
 const startServer = async () => {
   try {
+    await connectToDB();
+    await redis.ping();
+
     app.listen(PORT, () =>
-      console.log(`Server is working on http://localhost:${PORT}`)
+      console.log(`Server is working on http://localhost:${PORT}`),
     );
   } catch (error) {
-    console.error("Failed to start server due to DB connection error:", error);
+    console.error("Failed to start server:", error);
+    process.exit(1);
   }
 };
 

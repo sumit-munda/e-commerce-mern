@@ -33,7 +33,6 @@ const productSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
-
     numOfReviews: {
       type: Number,
       default: 0,
@@ -41,7 +40,7 @@ const productSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 export const products = mongoose.model("product", productSchema);

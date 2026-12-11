@@ -1,6 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import ErrorHandler from "../utils/utilityClass.js";
-import { ControllerType } from "../types/types.js";
+import type { ControllerType } from "../types/types.js";
 
 export const errorMiddleware = (
   err: ErrorHandler,

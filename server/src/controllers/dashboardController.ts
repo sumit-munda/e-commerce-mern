@@ -1,4 +1,4 @@
-import { nodeCache, redis, redisTTL } from "../app.js";
+import { redis, redisTTL } from "../config/redis.js";
 import { TryCatch } from "../middlewares/errorMiddleware.js";
 import { orders } from "../models/orderModel.js";
 import { products } from "../models/productModel.js";
@@ -15,8 +15,9 @@ export const getDashboardStats = TryCatch(async (req, res, next) => {
   const key = "admin-stats";
   stats = await redis.get(key);
 
-  if (nodeCache.has(key)) stats = JSON.parse(nodeCache.get(key) as string);
-  else {
+  if (stats) {
+    stats = JSON.parse(stats);
+  } else {
     const today = new Date();
     const sixMonthsAgo = new Date();
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
@@ -97,6 +98,7 @@ export const getDashboardStats = TryCatch(async (req, res, next) => {
       allOrders,
       lastSixMonthOrders,
       categories,
+      maleUsersCount,
       femaleUsersCount,
       latestTransactions,
     ] = await Promise.all([
@@ -111,36 +113,37 @@ export const getDashboardStats = TryCatch(async (req, res, next) => {
       orders.find({}).select("total"),
       lastSixMonthOrdersPromise,
       products.distinct("category"),
+      users.countDocuments({ gender: "male" }),
       users.countDocuments({ gender: "female" }),
       latestTransactionsPromise,
     ]);
 
     const thisMonthRevenue = thisMonthOrders.reduce(
       (total, order) => total + (order.total || 0),
-      0
+      0,
     );
 
     const lastMonthRevenue = lastMonthOrders.reduce(
       (total, order) => total + (order.total || 0),
-      0
+      0,
     );
 
     const changePercentage = {
       revenue: calculatePercentage(thisMonthRevenue, lastMonthRevenue),
       product: calculatePercentage(
         thisMonthProducts.length,
-        lastMonthProducts.length
+        lastMonthProducts.length,
       ),
       user: calculatePercentage(thisMonthUsers.length, lastMonthUsers.length),
       order: calculatePercentage(
         thisMonthOrders.length,
-        lastMonthOrders.length
+        lastMonthOrders.length,
       ),
     };
 
     const revenue = allOrders.reduce(
       (total, order) => total + (order.total || 0),
-      0
+      0,
     );
 
     const count = {
@@ -150,14 +153,17 @@ export const getDashboardStats = TryCatch(async (req, res, next) => {
       order: allOrders.length,
     };
 
-    const orderMonthCounts =getChartData({
-        length: 6, today, docArr: lastSixMonthOrders
-    })
+    const orderMonthCounts = getChartData({
+      length: 6,
+      today,
+      docArr: lastSixMonthOrders,
+    });
     const orderMonthlyRevenue = getChartData({
-        length: 6,
-        today,
-        docArr: lastSixMonthOrders, property: "total"
-    })
+      length: 6,
+      today,
+      docArr: lastSixMonthOrders,
+      property: "total",
+    });
 
     const categoryCount: Record<string, number>[] = await getInventories({
       categories,
@@ -165,7 +171,7 @@ export const getDashboardStats = TryCatch(async (req, res, next) => {
     });
 
     const userRatio = {
-      male: usersCount - femaleUsersCount,
+      male: maleUsersCount,
       female: femaleUsersCount,
     };
 
@@ -189,7 +195,6 @@ export const getDashboardStats = TryCatch(async (req, res, next) => {
       latestTransactions: modifiedLatestTransactions,
     };
 
-    // nodeCache.set(key, JSON.stringify(stats));
     await redis.setex(key, redisTTL, JSON.stringify(stats));
   }
 
@@ -205,8 +210,9 @@ export const getPieCharts = TryCatch(async (req, res, next) => {
   const key = "admin-pie-charts";
   charts = await redis.get(key);
 
-  if (nodeCache.has(key)) charts = JSON.parse(nodeCache.get(key) as string);
-  else {
+  if (charts) {
+    charts = JSON.parse(charts);
+  } else {
     const allOrderPromise = orders
       .find({})
       .select(["total", "discount", "subtotal", "tax", "shippingCharges"]);
@@ -230,12 +236,16 @@ export const getPieCharts = TryCatch(async (req, res, next) => {
       products.countDocuments(),
       products.countDocuments({ stock: 0 }),
       allOrderPromise,
-      users.find({}).select(["dob"]),
+      users
+        .find({
+          dob: { $type: "date" },
+        })
+        .select("dob"),
       users.countDocuments({ role: "admin" }),
       users.countDocuments({ role: "user" }),
     ]);
 
-    const orderFullfillment = {
+    const orderFulfillment = {
       processing: processingOrder,
       shipped: shippedOrder,
       delivered: deliveredOrder,
@@ -253,24 +263,24 @@ export const getPieCharts = TryCatch(async (req, res, next) => {
 
     const grossIncome = allOrders.reduce(
       (prev, order) => prev + (order.total || 0),
-      0
+      0,
     );
 
     const usersAgeGroup = {
       teen: allUsers.filter((i) => Number(i.age) < 20).length,
-      adult: allUsers.filter((i) => Number(i.age) >= 20 && Number(i.age) < 40)
+      adult: allUsers.filter((i) => Number(i.age) >= 20 && Number(i.age) <= 40)
         .length,
       old: allUsers.filter((i) => Number(i.age) > 40).length,
     };
 
     const discount = allOrders.reduce(
       (prev, order) => prev + (order.discount || 0),
-      0
+      0,
     );
 
     const productionCost = allOrders.reduce(
       (prev, order) => prev + (order.shippingCharges || 0),
-      0
+      0,
     );
 
     const burnt = allOrders.reduce((prev, order) => prev + (order.tax || 0), 0);
@@ -294,7 +304,7 @@ export const getPieCharts = TryCatch(async (req, res, next) => {
     };
 
     charts = {
-      orderFullfillment,
+      orderFulfillment,
       productCategories,
       stockAvailability,
       revenueDistribution,
@@ -302,7 +312,6 @@ export const getPieCharts = TryCatch(async (req, res, next) => {
       adminCustomer,
     };
 
-    // nodeCache.set(key, JSON.stringify(charts));
     await redis.setex(key, redisTTL, JSON.stringify(charts));
   }
 
@@ -317,8 +326,9 @@ export const getBarCharts = TryCatch(async (req, res, next) => {
   const key = "admin-bar-charts";
   charts = await redis.get(key);
 
-  if (nodeCache.has(key)) charts = JSON.parse(nodeCache.get(key) as string);
-  else {
+  if (charts) {
+    charts = JSON.parse(charts);
+  } else {
     const today = new Date();
 
     const sixMonthsAgo = new Date();
@@ -374,7 +384,6 @@ export const getBarCharts = TryCatch(async (req, res, next) => {
       orders: ordersCounts,
     };
 
-    // nodeCache.set(key, JSON.stringify(charts));
     await redis.setex(key, redisTTL, JSON.stringify(charts));
   }
 
@@ -388,8 +397,9 @@ export const getLineCharts = TryCatch(async (req, res, next) => {
   const key = "admin-line-charts";
   charts = await redis.get(key);
 
-  if (nodeCache.has(key)) charts = JSON.parse(nodeCache.get(key) as string);
-  else {
+  if (charts) {
+    charts = JSON.parse(charts);
+  } else {
     const today = new Date();
 
     const twelveMonthsAgo = new Date();
@@ -408,7 +418,9 @@ export const getLineCharts = TryCatch(async (req, res, next) => {
 
     const twelveMonthUsersPromise = users.find(baseQuery).select("createdAt");
 
-    const twelveMonthOrdersPromise = orders.find(baseQuery).select(["createdAt", "discount", "total"]);
+    const twelveMonthOrdersPromise = orders
+      .find(baseQuery)
+      .select(["createdAt", "discount", "total"]);
 
     const [productsDocs, usersDocs, ordersDocs] = await Promise.all([
       twelveMonthProductsPromise,
@@ -441,10 +453,9 @@ export const getLineCharts = TryCatch(async (req, res, next) => {
       users: usersCounts,
       products: productsCounts,
       discount,
-      revenue
+      revenue,
     };
 
-    // nodeCache.set(key, JSON.stringify(charts));
     await redis.setex(key, redisTTL, JSON.stringify(charts));
   }
 

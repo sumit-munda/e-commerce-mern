@@ -20,4 +20,6 @@ import multer from "multer";
 // * when using ram
 export const 
 singleUpload = multer().single("photo");
+
 export const multiUpload = multer().array("photos", 5);
+

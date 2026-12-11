@@ -7,14 +7,18 @@ import {
   processOrder,
   deleteOrder,
 } from "../controllers/orderController.js";
-import { adminOnly } from "../middlewares/authMiddleware.js";
+import { adminOnly, authenticate } from "../middlewares/authMiddleware.js";
 
 const router = Router();
 
-router.get("/user", getUserOrders);
-router.get("/all", adminOnly, getAllOrders);
-router.post("/", postOrder);
+router.get("/user", authenticate, getUserOrders);
+router.get("/all", authenticate, adminOnly, getAllOrders);
+router.post("/", authenticate, postOrder);
 
-router.route("/:id").get(getSingleOrder).put(adminOnly, processOrder).delete(adminOnly, deleteOrder);
+router
+  .route("/:id")
+  .get(authenticate, getSingleOrder)
+  .put(authenticate, adminOnly, processOrder)
+  .delete(authenticate, adminOnly, deleteOrder);
 
 export default router;

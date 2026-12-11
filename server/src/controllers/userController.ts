@@ -1,5 +1,5 @@
 import { NextFunction, Request, Response } from "express";
-import { PostUserRequestBody } from "../types/types.js";
+import type { PostUserRequestBody } from "../types/types.js";
 import { users } from "../models/userModel.js";
 import { TryCatch } from "../middlewares/errorMiddleware.js";
 import ErrorHandler from "../utils/utilityClass.js";
@@ -8,36 +8,43 @@ export const postUser = TryCatch(
   async (
     req: Request<{}, {}, PostUserRequestBody>,
     res: Response,
-    next: NextFunction
+    next: NextFunction,
   ) => {
-    const { name, email, photo, gender, role, _id, dob } = req.body;
-    let user = await users.findById(_id);
+    const { name, email, photo, _id } = req.body;
 
-    if (user) {
+    if (!_id || !name || !email || !photo) {
+      return next(new ErrorHandler("Please provide all required fields", 400));
+    }
+
+    const authenticatedUID = req.auth?.uid;
+
+    if (!authenticatedUID || authenticatedUID !== _id) {
+      return next(new ErrorHandler("Unauthorized user", 403));
+    }
+
+    const existingUser = await users.findById(authenticatedUID);
+
+    if (existingUser) {
       res.status(200).json({
         success: true,
-        message: `Welcome, ${user.name}`,
+        message: `Welcome back, ${existingUser.name}`,
       });
+      return;
     }
 
-    if (!_id || !name || !email || !photo || !gender || !dob) {
-      next(new ErrorHandler("Please add all fields", 400));
-    }
-
-    user = await users.create({
+    const user = await users.create({
+      _id: authenticatedUID,
       name,
       email,
       photo,
-      gender: gender.toLowerCase(),
-      role,
-      _id,
-      dob,
+      role: "user",
     });
+
     res.status(201).json({
       success: true,
       message: `Welcome, ${user.name}`,
     });
-  }
+  },
 );
 
 export const getAllUsers = TryCatch(async (req, res, next) => {
@@ -49,10 +56,26 @@ export const getAllUsers = TryCatch(async (req, res, next) => {
 });
 
 export const getUser = TryCatch(async (req, res, next) => {
-  const id = req.params.id;
-  const user = await users.findById(id);
+  const requestedId = req.params.id;
+  const authenticatedUID = req.auth?.uid;
 
-  if (!user) next(new ErrorHandler("Invalid Id", 400));
+  if (!authenticatedUID) {
+    return next(new ErrorHandler("Please login first", 401));
+  }
+
+  if (requestedId !== authenticatedUID) {
+    const requestingUser = await users.findById(authenticatedUID);
+
+    if (!requestingUser || requestingUser.role !== "admin") {
+      return next(new ErrorHandler("Access denied", 403));
+    }
+  }
+
+  const user = await users.findById(requestedId);
+
+  if (!user) {
+    return next(new ErrorHandler("User not found", 404));
+  }
 
   res.status(200).json({
     success: true,
@@ -62,8 +85,25 @@ export const getUser = TryCatch(async (req, res, next) => {
 
 export const deleteUser = TryCatch(async (req, res, next) => {
   const id = req.params.id;
+  const authenticatedUID = req.auth?.uid;
+
+  if (!authenticatedUID) {
+    return next(new ErrorHandler("Please login first", 401));
+  }
+
+  if (id === authenticatedUID) {
+    return next(new ErrorHandler("You cannot delete your own account", 403));
+  }
+
   const user = await users.findById(id);
-  if (!user) return next(new ErrorHandler("Invalid Id", 400));
+
+  if (!user) {
+    return next(new ErrorHandler("User not found", 404));
+  }
+
+  if (user.role === "admin") {
+    return next(new ErrorHandler("Cannot delete another administrator", 403));
+  }
 
   await user.deleteOne();
 

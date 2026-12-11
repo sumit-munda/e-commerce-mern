@@ -29,6 +29,10 @@ const orderSchema = new mongoose.Schema(
       ref: "user",
       required: true,
     },
+    paymentIntentId: {
+      type: String,
+      required: true,
+    },
     subtotal: {
       type: Number,
       required: true,
@@ -69,7 +73,17 @@ const orderSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
+);
+
+orderSchema.index(
+  { paymentIntentId: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      paymentIntentId: { $type: "string" },
+    },
+  },
 );
 
 export const orders = mongoose.model("order", orderSchema);

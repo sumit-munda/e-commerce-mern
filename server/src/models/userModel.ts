@@ -1,21 +1,21 @@
 import mongoose from "mongoose";
 import validator from "validator";
 
-interface IUser extends Document {
+interface IUser {
   _id: string;
   name: string;
   email: string;
   photo: string;
   role: "admin" | "user";
-  gender: "male" | "female";
-  dob: Date;
+  gender?: "male" | "female";
+  dob?: Date;
   createdAt: Date;
   updatedAt: Date;
-  // * virtual attribute
-  age: Number; 
+  // virtual attribute
+  age?: number;
 }
 
-const userSchema = new mongoose.Schema(
+const userSchema = new mongoose.Schema<IUser>(
   {
     _id: { type: String, required: [true, "Please enter ID"] },
     name: { type: String, required: [true, "Please enter name"] },
@@ -30,16 +30,17 @@ const userSchema = new mongoose.Schema(
     gender: {
       type: String,
       enum: ["male", "female"],
-      required: [true, "Please enter gender"],
     },
-    dob: { type: Date, required: [true, "Please enter Date of birth"] },
+    dob: { type: Date },
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 userSchema.virtual("age").get(function () {
+  if (!this.dob) return undefined;
+
   const today = new Date();
   const dob = this.dob;
   let age = today.getFullYear() - dob.getFullYear();
@@ -50,6 +51,7 @@ userSchema.virtual("age").get(function () {
   ) {
     age--;
   }
+
   return age;
 });
 
