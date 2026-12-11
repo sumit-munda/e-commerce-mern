@@ -1,21 +1,20 @@
 import { onAuthStateChanged } from "firebase/auth";
 import { Suspense, useEffect } from "react";
 import { Toaster } from "react-hot-toast";
-import { useDispatch, useSelector } from "react-redux";
+import { RouterProvider } from "react-router-dom";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Loader from "./components/Loader";
 import { auth } from "./firebase";
 import { getUser } from "./redux/api/userAPI";
+import { useAppDispatch, useAppSelector } from "./redux/hooks";
 import { userExist, userNotExist } from "./redux/reducer/userReducer";
-import { RootState } from "./redux/store";
-import "./styles/App.scss";
 import router from "./routes/router";
-import { RouterProvider } from "react-router-dom";
+import "./styles/App.scss";
 
 const App = () => {
-  const { loading } = useSelector((state: RootState) => state.userReducer);
+  const { loading } = useAppSelector((state) => state.userReducer);
 
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   useEffect(() => {
     let isActive = true;

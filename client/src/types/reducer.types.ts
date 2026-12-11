@@ -1,12 +1,11 @@
-import { CartItem,ShippingInfo, User } from "./types";
+import type { CartItem, ShippingInfo, User } from "./types";
 
-export interface userReducerInitialState {
+export interface UserReducerInitialState {
   user: User | null;
   loading: boolean;
 }
 
 export interface CartReducerInitialState {
-  loading: boolean;
   cartItems: CartItem[];
   subtotal: number;
   tax: number;
@@ -14,4 +13,5 @@ export interface CartReducerInitialState {
   discount: number;
   total: number;
   shippingInfo: ShippingInfo;
+  couponCode: string;
 }

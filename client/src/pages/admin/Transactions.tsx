@@ -1,16 +1,15 @@
-import { useEffect, useMemo } from "react";
 import type { ReactElement } from "react";
+import { useEffect, useMemo } from "react";
 import toast from "react-hot-toast";
 import { FaArrowRight, FaReceipt } from "react-icons/fa";
-import { useSelector } from "react-redux";
 import { NavLink } from "react-router-dom";
 import type { Column } from "react-table";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import TableHOC from "../../components/admin/TableHOC";
 import { SkeletonLoader } from "../../components/Loader";
 import { useAllOrdersQuery } from "../../redux/api/orderAPI";
-import type { RootState } from "../../redux/store";
-import type { CustomError } from "../../types/api.types";
+import { useAppSelector } from "../../redux/hooks";
+import { getErrorMessage } from "../../utils/features";
 
 interface DataType {
   orderId: string;
@@ -47,10 +46,10 @@ const formatDate = (date: string) =>
   }).format(new Date(date));
 
 const Transaction = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const { isLoading, data, isError, error } = useAllOrdersQuery(
-    user?._id ?? "",
+    undefined,
     {
       skip: !user?._id,
     },
@@ -60,8 +59,7 @@ const Transaction = () => {
 
   useEffect(() => {
     if (isError) {
-      const err = error as CustomError;
-      toast.error(err.data?.message || "Unable to load transactions.");
+      toast.error(error ? getErrorMessage(error) : "Unable to load transactions.");
     }
   }, [isError, error]);
 

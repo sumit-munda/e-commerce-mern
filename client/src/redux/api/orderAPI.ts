@@ -1,21 +1,17 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import {
+import { createApi } from "@reduxjs/toolkit/query/react";
+import server from "../../config";
+import type {
   AllOrdersResponse,
   MessageResponse,
   NewOrderRequest,
   OrderDetailsResponse,
-  UpdateOrderRequest,
   UserOrdersResponse,
 } from "../../types/api.types";
-
-// const server = "https://backend.bigbug.in";
-const server = "http://localhost:5000";
+import createAuthenticatedBaseQuery from "./baseQuery";
 
 export const orderAPI = createApi({
   reducerPath: "orderApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: `${server}/api/v1/orders`,
-  }),
+  baseQuery: createAuthenticatedBaseQuery(`${server}/api/v1/orders`),
   tagTypes: ["orders"],
   endpoints: (builder) => ({
     newOrder: builder.mutation<MessageResponse, NewOrderRequest>({
@@ -26,36 +22,35 @@ export const orderAPI = createApi({
       }),
       invalidatesTags: ["orders"],
     }),
-    updateOrder: builder.mutation<MessageResponse, UpdateOrderRequest>({
-      query: ({ orderId, userId }) => ({
-        url: `/${orderId}?id=${userId}`,
+
+    updateOrder: builder.mutation<MessageResponse, string>({
+      query: (orderId) => ({
+        url: `/${orderId}`,
         method: "PUT",
       }),
       invalidatesTags: ["orders"],
     }),
-    deleteOrder: builder.mutation<MessageResponse, UpdateOrderRequest>({
-      query: ({ orderId, userId }) => ({
-        url: `/${orderId}?id=${userId}`,
+
+    deleteOrder: builder.mutation<MessageResponse, string>({
+      query: (orderId) => ({
+        url: `/${orderId}`,
         method: "DELETE",
       }),
       invalidatesTags: ["orders"],
     }),
-    myOrders: builder.query<UserOrdersResponse, string>({
-      query: (id) => ({
-        url: `/user?id=${id}`,
-      }),
+
+    myOrders: builder.query<UserOrdersResponse, void>({
+      query: () => "/user",
       providesTags: ["orders"],
     }),
-    allOrders: builder.query<AllOrdersResponse, string>({
-      query: (id) => ({
-        url: `/all?id=${id}`,
-      }),
+
+    allOrders: builder.query<AllOrdersResponse, void>({
+      query: () => "/all",
       providesTags: ["orders"],
     }),
+
     orderDetails: builder.query<OrderDetailsResponse, string>({
-      query: (id) => ({
-        url: id,
-      }),
+      query: (id) => `/${id}`,
       providesTags: ["orders"],
     }),
   }),

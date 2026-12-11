@@ -1,8 +1,8 @@
-import { createSlice, PayloadAction } from "@reduxjs/toolkit";
-import { userReducerInitialState } from "../../types/reducer.types";
-import { User } from "../../types/types";
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import type { UserReducerInitialState } from "../../types/reducer.types";
+import type { User } from "../../types/types";
 
-const initialState: userReducerInitialState = { user: null, loading: true };
+const initialState: UserReducerInitialState = { user: null, loading: true };
 
 export const userReducer = createSlice({
   name: "userReducer",

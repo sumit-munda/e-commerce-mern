@@ -1,21 +1,19 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import { createApi } from "@reduxjs/toolkit/query/react";
 import axios from "axios";
-import {
+import server from "../../config";
+import type {
   AllUsersResponse,
   DeleteUserRequest,
   MessageResponse,
   UserResponse,
 } from "../../types/api.types";
-import { LoginRequest } from "../../types/types";
-
-// const server = "https://backend.bigbug.in";
-const server = "http://localhost:5000";
+import type { LoginRequest } from "../../types/types";
+import createAuthenticatedBaseQuery from "./baseQuery";
+import getAuthHeaders from "../../utils/authHeaders";
 
 export const userAPI = createApi({
   reducerPath: "userApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: `${server}/api/v1/users`,
-  }),
+  baseQuery: createAuthenticatedBaseQuery(`${server}/api/v1/users`),
 
   tagTypes: ["users"],
   endpoints: (builder) => ({
@@ -41,11 +39,12 @@ export const userAPI = createApi({
   }),
 });
 
-export const getUser = async (id: string) => {
-    const { data }: { data: UserResponse } = await axios.get(
-      `${server}/api/v1/users/${id}`
-    );
-    return data;
+export const getUser = async (id: string): Promise<UserResponse> => {
+  const { data } = await axios.get<UserResponse>(
+    `${server}/api/v1/users/${id}`, {headers: await getAuthHeaders()}
+  );
+  return data;
 };
 
-export const { useLoginMutation, useAllUsersQuery, useDeleteUserMutation } = userAPI;
+export const { useLoginMutation, useAllUsersQuery, useDeleteUserMutation } =
+  userAPI;

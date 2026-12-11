@@ -1,11 +1,10 @@
 import { CarouselButtonType, MyntraCarousel, Slider, useRating } from "6pp";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import { FaRegStar, FaStar } from "react-icons/fa";
 import { FaArrowLeftLong, FaArrowRightLong } from "react-icons/fa6";
 import { TfiWrite } from "react-icons/tfi";
-import { useDispatch, useSelector } from "react-redux";
 import { Navigate, useParams } from "react-router-dom";
 
 import { SkeletonLoader } from "../components/Loader";
@@ -15,17 +14,17 @@ import {
   useNewReviewMutation,
   useProductDetailsQuery,
 } from "../redux/api/productAPI";
+import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { addToCart } from "../redux/reducer/cartReducer";
-import type { RootState } from "../redux/store";
 import type { CartItem, Review } from "../types/types";
 
 const ProductDetailsPage = () => {
   const { id = "" } = useParams();
 
-  const dispatch = useDispatch();
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const dispatch = useAppDispatch();
+  const { user } = useAppSelector((state) => state.userReducer);
 
-  const { isLoading, isError, data } = useProductDetailsQuery(id, {
+  const { isFetching, isError, currentData } = useProductDetailsQuery(id, {
     skip: !id,
   });
 
@@ -34,6 +33,11 @@ const ProductDetailsPage = () => {
   const [carouselOpen, setCarouselOpen] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [reviewComment, setReviewComment] = useState("");
+
+  useEffect(() => {
+    setQuantity(1);
+    setCarouselOpen(false);
+  }, [id]);
 
   const reviewDialogRef = useRef<HTMLDialogElement>(null);
 
@@ -51,12 +55,12 @@ const ProductDetailsPage = () => {
     selectable: true,
     styles: {
       fontSize: "1.5rem",
-      color: "coral",
+      color: "var(--color-primary)",
       justifyContent: "flex-start",
     },
   });
 
-  const product = data?.product;
+  const product = currentData?.product;
   const productImages = product?.photos?.map((photo) => photo.url) ?? [];
   const reviews = reviewsResponse.data?.productReviews ?? [];
 
@@ -76,6 +80,10 @@ const ProductDetailsPage = () => {
       return previous + 1;
     });
   };
+
+  const cartItems = useAppSelector(
+    (state) => state.cartReducer.cartItems,
+  );
 
   const addToCartHandler = () => {
     if (!product) return;
@@ -99,6 +107,19 @@ const ProductDetailsPage = () => {
       quantity,
     };
 
+    const existingItem = cartItems.find(
+      (item) => item.productId === cartItem.productId,
+    );
+
+    const requestedQuantity = (existingItem?.quantity ?? 0) + quantity;
+
+    if (requestedQuantity > product.stock) {
+      toast.error(
+        `You can only add ${product.stock - (existingItem?.quantity ?? 0)} more`,
+      );
+      return;
+    }
+
     dispatch(addToCart(cartItem));
     toast.success("Added to cart");
   };
@@ -114,8 +135,6 @@ const ProductDetailsPage = () => {
 
   const reviewCloseHandler = () => {
     reviewDialogRef.current?.close();
-    setRating(0);
-    setReviewComment("");
   };
 
   const submitReview = async (event: FormEvent<HTMLFormElement>) => {
@@ -151,13 +170,13 @@ const ProductDetailsPage = () => {
     }
   };
 
-  if (!id || isError || (!isLoading && !product)) {
+  if (!id || isError || (!isFetching && !product)) {
     return <Navigate to="/404" replace />;
   }
 
   return (
     <div className="product-details">
-      {isLoading ? (
+      {isFetching ? (
         <ProductLoader />
       ) : product ? (
         <main className="product-details__main">
@@ -273,6 +292,15 @@ const ProductDetailsPage = () => {
       <dialog
         ref={reviewDialogRef}
         className="review-dialog"
+        onClose={() => {
+          setRating(0);
+          setReviewComment("");
+        }}
+        onCancel={(event) => {
+          if (reviewSubmitting) {
+            event.preventDefault();
+          }
+        }}
         onClick={(event) => {
           if (event.target === reviewDialogRef.current) {
             reviewCloseHandler();

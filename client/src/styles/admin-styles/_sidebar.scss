@@ -181,7 +181,7 @@
       border: 1px solid var(--color-border);
       border-radius: var(--radius-md);
       box-shadow: var(--shadow-sm);
-      z-index: 100;
+      z-index: 102;
       font-size: 1.1rem;
     }
 
@@ -196,24 +196,14 @@
       z-index: 100;
     }
   }
+
+  .admin-container > aside.admin-sidebar {
+    z-index: 101;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .admin-sidebar {
     transition: none;
-  }
-}
-
-@media (max-width: 1099px) {
-  .admin-container > aside.admin-sidebar {
-    z-index: 101;
-  }
-
-  .admin-sidebar__backdrop {
-    z-index: 100;
-  }
-
-  .admin-sidebar__menu {
-    z-index: 102;
   }
 }

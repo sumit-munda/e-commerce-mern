@@ -1,6 +1,5 @@
-import { useSelector } from "react-redux";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { FaArrowLeft, FaBox, FaCheck, FaTrash } from "react-icons/fa";
+import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import { SkeletonLoader } from "../../../components/Loader";
 import {
@@ -8,8 +7,8 @@ import {
   useOrderDetailsQuery,
   useUpdateOrderMutation,
 } from "../../../redux/api/orderAPI";
-import { userReducerInitialState } from "../../../types/reducer.types";
-import { OrderItem } from "../../../types/types";
+import { useAppSelector } from "../../../redux/hooks";
+import type { OrderItem } from "../../../types/types";
 import { responseToast, transformImage } from "../../../utils/features";
 
 const statusSteps = ["Processing", "Shipped", "Delivered"];
@@ -31,9 +30,7 @@ const formatDate = (date: string) =>
   });
 
 const TransactionManagement = () => {
-  const { user } = useSelector(
-    (state: { userReducer: userReducerInitialState }) => state.userReducer,
-  );
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const { id } = useParams();
   const navigate = useNavigate();
@@ -48,18 +45,23 @@ const TransactionManagement = () => {
   const order = data?.order;
 
   const updateHandler = async () => {
-    if (!order || !user?._id || isUpdating || order.status === "Delivered") return;
+    if (
+      !order ||
+      !user?._id ||
+      isUpdating ||
+      isDeleting ||
+      order.status === "Delivered"
+    ) {
+      return;
+    }
 
-    const res = await updateOrder({
-      userId: user?._id,
-      orderId: order._id,
-    });
+    const res = await updateOrder(order._id);
 
     responseToast(res, navigate, "/admin/transactions");
   };
 
   const deleteHandler = async () => {
-    if (!order || isDeleting) return;
+    if (!order || !user?._id || isDeleting || isUpdating) return;
 
     const confirmed = window.confirm(
       "Are you sure you want to delete this order?",
@@ -67,10 +69,7 @@ const TransactionManagement = () => {
 
     if (!confirmed) return;
 
-    const res = await deleteOrder({
-      userId: user?._id || "",
-      orderId: order._id,
-    });
+    const res = await deleteOrder(order._id);
 
     responseToast(res, navigate, "/admin/transactions");
   };
@@ -116,7 +115,7 @@ const TransactionManagement = () => {
               <button
                 className="transaction-delete-btn"
                 onClick={deleteHandler}
-                disabled={isDeleting}
+                disabled={isDeleting || isUpdating}
               >
                 <FaTrash />
                 {isDeleting ? "Deleting..." : "Delete order"}

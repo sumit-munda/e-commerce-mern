@@ -1,5 +1,5 @@
 import { FaExpandAlt, FaImage, FaPlus } from "react-icons/fa";
-import { CartItem } from "../types/types";
+import type { CartItem } from "../types/types";
 import { Link } from "react-router-dom";
 import { transformImage } from "../utils/features";
 import { useState } from "react";

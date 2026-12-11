@@ -1,19 +1,17 @@
 import { useEffect } from "react";
 import toast from "react-hot-toast";
-import { useSelector } from "react-redux";
 
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import { LineChart } from "../../../components/admin/Charts";
 import { SkeletonLoader } from "../../../components/Loader";
 import { useLineQuery } from "../../../redux/api/dashboardAPI";
-import { RootState } from "../../../redux/store";
-import { CustomError } from "../../../types/api.types";
-import { getLastMonths } from "../../../utils/features";
+import { useAppSelector } from "../../../redux/hooks";
+import { getErrorMessage, getLastMonths } from "../../../utils/features";
 
 const { last12Months: months } = getLastMonths();
 
 const Linecharts = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const { data, isLoading, isError, error } = useLineQuery(user?._id ?? "", {
     skip: !user?._id,
@@ -26,8 +24,7 @@ const Linecharts = () => {
 
   useEffect(() => {
     if (isError) {
-      const err = error as CustomError;
-      toast.error(err?.data?.message || "Unable to load chart data.");
+      toast.error(error ? getErrorMessage(error):"Unable to load chart data.");
     }
   }, [isError, error]);
 

@@ -1,14 +1,12 @@
 import { BiMaleFemale } from "react-icons/bi";
 import { FaBoxOpen, FaShoppingCart, FaUsers, FaWallet } from "react-icons/fa";
 import { HiTrendingDown, HiTrendingUp } from "react-icons/hi";
-import { useSelector } from "react-redux";
 import { Navigate } from "react-router-dom";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import { BarChart, DoughnutChart } from "../../components/admin/Charts";
 import Table from "../../components/admin/DashboardTable";
 import { SkeletonLoader } from "../../components/Loader";
 import { useStatsQuery } from "../../redux/api/dashboardAPI";
-import type { RootState } from "../../redux/store";
 import { getLastMonths } from "../../utils/features";
 
 const { last6Months: months } = getLastMonths();
@@ -20,7 +18,7 @@ const currencyFormatter = new Intl.NumberFormat("en-IN", {
 });
 
 const Dashboard = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const [avatarFailed, setAvatarFailed] = useState(false);
 
@@ -222,8 +220,9 @@ const Dashboard = () => {
   );
 };
 
-import type { IconType } from "react-icons";
 import { useState } from "react";
+import type { IconType } from "react-icons";
+import { useAppSelector } from "../../redux/hooks";
 
 interface WidgetItemProps {
   heading: string;

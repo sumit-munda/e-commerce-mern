@@ -109,7 +109,7 @@ export type Stats = {
   latestTransactions: LatestTransaction[];
 };
 
-type OrderFullfillment = {
+type OrderFulfillment = {
   processing: number;
   shipped: number;
   delivered: number;
@@ -130,7 +130,7 @@ type RevenueDistribution = {
 };
 
 export type Pie = {
-  orderFullfillment: OrderFullfillment;
+  orderFulfillment: OrderFulfillment;
   productCategories: Record<string, number>[];
   stockAvailability: { inStock: number; outOfStock: number };
   revenueDistribution: RevenueDistribution;

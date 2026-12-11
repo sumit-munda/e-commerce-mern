@@ -463,48 +463,16 @@
     }
 
     .product-card {
-      width: 100%;
-      min-width: 0;
-      height: 100%;
-      min-height: 340px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      position: relative;
-      padding: 1rem;
-      overflow: hidden;
-      border: 1px solid var(--color-border);
-      border-radius: var(--radius-md);
-      background: var(--color-surface);
-      box-shadow: var(--shadow-sm);
-      transition:
-        transform var(--transition-normal),
-        box-shadow var(--transition-normal);
-
-      &:hover,
-      &:focus-within {
-        transform: translateY(-4px);
-        box-shadow: var(--shadow-md);
-      }
-
-      > img,
       > .product-card__placeholder {
         width: 100%;
         height: 220px;
-        margin: 0 0 1rem;
-        border-radius: var(--radius-sm);
-      }
-
-      > img {
-        object-fit: contain;
-      }
-
-      > .product-card__placeholder {
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
         gap: 0.75rem;
+        margin: 0 0 1rem;
+        border-radius: var(--radius-sm);
         background: var(--color-surface-secondary);
         color: var(--color-muted);
         font-size: 0.9rem;
@@ -514,51 +482,9 @@
         }
       }
 
-      > p {
-        width: 100%;
-        overflow: hidden;
-        color: var(--color-heading);
-        font-weight: 600;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      > span {
-        width: 100%;
-        margin-top: 0.5rem;
-        color: var(--color-primary-dark);
-        font-size: 1.1rem;
-        font-weight: 800;
-      }
-
       > .product-card__actions {
-        position: absolute;
-        inset: 0;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 1rem;
-        background: rgb(31 45 35 / 45%);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity var(--transition-normal);
-
         button,
         a {
-          width: 3rem;
-          height: 3rem;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: none;
-          border-radius: 50%;
-          background: white;
-          color: var(--color-primary-dark);
-          font-size: 1.1rem;
-          transition:
-            background var(--transition-fast),
-            color var(--transition-fast);
-
           &:hover:not(:disabled) {
             background: var(--color-primary);
             color: white;
@@ -580,7 +506,7 @@
 
     // Touchscreen devices: keep actions visible without requiring hover.
     @media (hover: none), (pointer: coarse) {
-      .home-page .product-card {
+      .product-card {
         > .product-card__actions {
           position: static;
           width: 100%;

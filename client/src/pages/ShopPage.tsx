@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { useDispatch } from "react-redux";
+import { useSearchParams } from "react-router-dom";
 import { SkeletonLoader } from "../components/Loader";
 import ProductCard from "../components/ProductCard";
 import {
   useCategoriesQuery,
   useSearchProductsQuery,
 } from "../redux/api/productAPI";
+import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { addToCart } from "../redux/reducer/cartReducer";
-import { CustomError } from "../types/api.types";
-import { CartItem } from "../types/types";
-import { useSearchParams } from "react-router-dom";
+import type { CartItem } from "../types/types";
+import { getErrorMessage } from "../utils/features";
 
 const ShopPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -21,7 +21,7 @@ const ShopPage = () => {
     isLoading: loadingCategories,
     isError,
     error,
-  } = useCategoriesQuery("");
+  } = useCategoriesQuery();
 
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState("");
@@ -42,7 +42,7 @@ const ShopPage = () => {
     page,
   });
 
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   // Keep category synchronized with homepage/category URL navigation.
   useEffect(() => {
@@ -53,27 +53,52 @@ const ShopPage = () => {
   // Show errors through effects instead of triggering toasts during render.
   useEffect(() => {
     if (isError) {
-      const err = error as CustomError | undefined;
-      toast.error(err?.data?.message || "Unable to load categories.");
+      toast.error(
+        error ? getErrorMessage(error) : "Unable to load categories.",
+      );
     }
   }, [isError, error]);
 
   useEffect(() => {
     if (productIsError) {
-      const err = productError as CustomError | undefined;
-      toast.error(err?.data?.message || "Unable to load products.");
+      toast.error(
+        productError
+          ? getErrorMessage(productError)
+          : "Unable to load products.",
+      );
     }
   }, [productIsError, productError]);
 
-  const addToCartHandler = (cartItem: CartItem) => {
-    if (cartItem.stock < 1) {
-      toast.error("Out of stock");
-      return;
-    }
+  const cartItems = useAppSelector(
+  (state) => state.cartReducer.cartItems,
+);
 
-    dispatch(addToCart(cartItem));
+  const addToCartHandler = (cartItem: CartItem) => {
+  if (cartItem.stock < 1) {
+    toast.error("Out of stock");
+    return;
+  }
+
+  const existingItem = cartItems.find(
+    (item) => item.productId === cartItem.productId,
+  );
+
+  if (existingItem && existingItem.quantity >= cartItem.stock) {
+    toast.error("You've reached the available stock limit");
+    return;
+  }
+
+  const requestedQuantity =
+    (existingItem?.quantity ?? 0) + cartItem.quantity;
+
+  dispatch(addToCart(cartItem));
+
+  if (requestedQuantity > cartItem.stock) {
+    toast.success("Added available quantity. Stock limit reached.");
+  } else {
     toast.success("Added to cart");
-  };
+  }
+};
 
   const handleCategoryChange = (value: string) => {
     setCategory(value);

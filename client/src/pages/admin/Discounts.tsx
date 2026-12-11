@@ -1,15 +1,19 @@
-import { useFetchData } from "6pp";
-import { ReactElement, useEffect, useMemo } from "react";
+import axios from "axios";
+import { type ReactElement, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { FaPlus, FaTicketAlt } from "react-icons/fa";
-import { useSelector } from "react-redux";
-import { Link, NavLink } from "react-router-dom";
-import { Column } from "react-table";
+import {
+  Link,
+  NavLink,
+} from "react-router-dom";
+import type { Column } from "react-table";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import TableHOC from "../../components/admin/TableHOC";
 import { SkeletonLoader } from "../../components/Loader";
-import { RootState, server } from "../../redux/store";
-import { AllDiscountResponse } from "../../types/api.types";
+import server from "../../config";
+import { useAppSelector } from "../../redux/hooks";
+import type { AllDiscountResponse } from "../../types/api.types";
+import getAuthHeaders from "../../utils/authHeaders";
 
 interface DataType {
   code: string;
@@ -38,23 +42,65 @@ const columns: Column<DataType>[] = [
 ];
 
 const Discount = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
-  const {
-    data,
-    loading: isLoading,
-    error,
-  } = useFetchData<AllDiscountResponse>({
-    url: `${server}/api/v1/payment/coupons/all?id=${user?._id}`,
-    key: "discount-codes",
-    dependencyProps: [user?._id ?? ""],
-  });
+  const [data, setData] = useState<AllDiscountResponse>();
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (error) {
-      toast.error(error);
-    }
-  }, [error]);
+    let isActive = true;
+
+    const fetchCoupons = async () => {
+      if (!user?._id) {
+        setData(undefined);
+        setError("Unable to identify the administrator.");
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+      setError(null);
+
+      try {
+        const { data: couponData } = await axios.get<AllDiscountResponse>(
+          `${server}/api/v1/payment/coupons/all?id=${user._id}`,
+          {
+            headers: await getAuthHeaders(),
+            withCredentials: true,
+          },
+        );
+
+        if (isActive) {
+          setData(couponData);
+        }
+      } catch (error) {
+        if (isActive) {
+          setData(undefined);
+
+          const message = axios.isAxiosError(error)
+            ? error.response?.data?.message
+            : undefined;
+
+          const errorMessage =
+            message || "Unable to load discount codes.";
+
+          setError(errorMessage);
+          toast.error(errorMessage);
+        }
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchCoupons();
+
+    return () => {
+      isActive = false;
+    };
+  }, [user?._id]);
 
   const rows = useMemo<DataType[]>(
     () =>
@@ -71,7 +117,7 @@ const Discount = () => {
           </NavLink>
         ),
       })) ?? [],
-    [data]
+    [data],
   );
 
   const Table = useMemo(
@@ -81,9 +127,9 @@ const Discount = () => {
         rows,
         "dashboard-product-box",
         "Discount Codes",
-        rows.length > 6
+        rows.length > 6,
       ),
-    [rows]
+    [rows],
   );
 
   return (
@@ -98,10 +144,7 @@ const Discount = () => {
             <p>Manage promotional codes and their discount amounts.</p>
           </div>
 
-          <Link
-            to="/admin/discounts/new"
-            className="discount-list-add-btn"
-          >
+          <Link to="/admin/discounts/new" className="discount-list-add-btn">
             <FaPlus />
             <span>Create Coupon</span>
           </Link>
@@ -124,7 +167,7 @@ const Discount = () => {
           ) : error ? (
             <div className="discount-list-state">
               <h3>Unable to load discount codes</h3>
-              <p>Please try refreshing the page.</p>
+              <p>{error}</p>
             </div>
           ) : rows.length === 0 ? (
             <div className="discount-list-state">
@@ -133,9 +176,7 @@ const Discount = () => {
               </div>
               <h3>No discount codes yet</h3>
               <p>Create your first coupon to offer discounts to customers.</p>
-              <Link to="/admin/discounts/new">
-                Create your first coupon
-              </Link>
+              <Link to="/admin/discounts/new">Create your first coupon</Link>
             </div>
           ) : (
             <Table />

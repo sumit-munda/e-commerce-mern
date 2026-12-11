@@ -3,16 +3,15 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { FaImage, FaPlus, FaUpload } from "react-icons/fa";
-import { useSelector } from "react-redux";
 import { Link, useNavigate } from "react-router-dom";
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import { useNewProductMutation } from "../../../redux/api/productAPI";
-import type { userReducerInitialState } from "../../../types/reducer.types";
+import { useAppSelector } from "../../../redux/hooks";
 import { responseToast } from "../../../utils/features";
 
 const NewProduct = () => {
-  const { user } = useSelector(
-    (state: { userReducer: userReducerInitialState }) => state.userReducer,
+  const { user } = useAppSelector(
+    (state) => state.userReducer,
   );
 
   const [isSubmitting, setIsSubmitting] = useState(false);

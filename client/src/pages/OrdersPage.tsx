@@ -1,12 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import toast from "react-hot-toast";
 import { FaArrowRight, FaBoxOpen, FaImage } from "react-icons/fa";
-import { useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import { SkeletonLoader } from "../components/Loader";
 import { useMyOrdersQuery } from "../redux/api/orderAPI";
-import { RootState } from "../redux/store";
-import { CustomError } from "../types/api.types";
+import { useAppSelector } from "../redux/hooks";
+import { getErrorMessage } from "../utils/features";
 
 const formatCurrency = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
@@ -18,10 +17,10 @@ const formatDate = (date: string) =>
   }).format(new Date(date));
 
 const OrdersPage = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const { isLoading, data, isError, error } = useMyOrdersQuery(
-    user?._id ?? "",
+    undefined,
     {
       skip: !user?._id,
     },
@@ -29,13 +28,19 @@ const OrdersPage = () => {
 
   useEffect(() => {
     if (isError) {
-      const err = error as CustomError;
-      toast.error(err.data?.message || "Unable to load your orders.");
+      toast.error(
+        error ? getErrorMessage(error) : "Unable to load your orders.",
+      );
     }
   }, [isError, error]);
 
-  const orders = [...(data?.userOrders ?? [])].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+  const orders = useMemo(
+    () =>
+      [...(data?.userOrders ?? [])].sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      ),
+    [data?.userOrders],
   );
 
   if (isLoading) {
@@ -85,7 +90,7 @@ const OrdersPage = () => {
             <FaBoxOpen />
             <h2>No orders yet</h2>
             <p>Your purchases will appear here once you place an order.</p>
-            <Link to="/search" className="orders-shop-button">
+            <Link to="/shop" className="orders-shop-button">
               Explore Products <FaArrowRight />
             </Link>
           </div>
@@ -163,7 +168,7 @@ const OrdersPage = () => {
                       </div>
 
                       <Link
-                        to={`/order/${order._id}`}
+                        to={`/orders/${order._id}`}
                         className="order-card__action"
                       >
                         View Order <FaArrowRight />

@@ -9,13 +9,13 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { FaCheck, FaCopy, FaFlask, FaLock, FaShieldAlt } from "react-icons/fa";
-import { useDispatch, useSelector } from "react-redux";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useNewOrderMutation } from "../redux/api/orderAPI";
+import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { resetCart } from "../redux/reducer/cartReducer";
-import type { RootState } from "../redux/store";
 import type { NewOrderRequest } from "../types/api.types";
 import { responseToast } from "../utils/features";
+import useCouponValidation from "../hooks/useCouponValidation";
 
 const stripeKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
 const stripePromise = loadStripe(stripeKey);
@@ -24,24 +24,17 @@ const CheckoutForm = () => {
   const stripe = useStripe();
   const elements = useElements();
   const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
-  const {
-    shippingInfo,
-    cartItems,
-    subtotal,
-    tax,
-    discount,
-    shippingCharges,
-    total,
-  } = useSelector((state: RootState) => state.cartReducer);
+  const { cartItems, total } = useAppSelector((state) => state.cartReducer);
 
   const [isProcessing, setIsProcessing] = useState(false);
   const [newOrder] = useNewOrderMutation();
 
-  const [checkoutAmount] = useState(total);
+  const checkoutAmount = total;
+
   const [copied, setCopied] = useState(false);
 
   const copyTestCard = async () => {
@@ -73,13 +66,9 @@ const CheckoutForm = () => {
 
     if (!cartItems.length) {
       toast.error("Your cart is empty.");
-      navigate("/search");
+      navigate("/shop");
       return;
     }
-
-    console.log("Checkout total:", total);
-    console.log("Checkout subtotal:", subtotal);
-    console.log("Checkout cart:", cartItems);
 
     setIsProcessing(true);
 
@@ -103,19 +92,14 @@ const CheckoutForm = () => {
       }
 
       const orderData: NewOrderRequest = {
-        shippingInfo,
-        orderItems: cartItems,
-        subtotal,
-        tax,
-        discount,
-        shippingCharges,
-        total: checkoutAmount,
-        user: user._id,
+        paymentIntentId: paymentIntent.id,
       };
 
       const result = await newOrder(orderData);
 
       if ("data" in result) {
+        sessionStorage.removeItem("ecom-city-checkout-attempt");
+
         responseToast(result, navigate, "/orders");
         dispatch(resetCart());
       } else {
@@ -219,10 +203,81 @@ const CheckoutForm = () => {
 
 const CheckoutPage = () => {
   const location = useLocation();
-  const clientSecret: string | undefined = location.state;
 
-  if (!clientSecret) {
+  const { cartItems, couponCode, shippingInfo } = useAppSelector(
+    (state) => state.cartReducer,
+  );
+
+  const couponStatus = useCouponValidation(couponCode, cartItems.length);
+
+  const storageKey = "ecom-city-checkout-attempt";
+
+  const currentCheckoutDetails = JSON.stringify({
+    shippingInfo,
+    orderItems: cartItems.map(({ productId, quantity }) => ({
+      productId,
+      quantity,
+    })),
+    couponCode: couponCode.trim().toUpperCase(),
+  });
+
+  let savedClientSecret: string | undefined;
+
+  try {
+    const savedAttempt = sessionStorage.getItem(storageKey);
+
+    if (savedAttempt) {
+      const parsedAttempt = JSON.parse(savedAttempt);
+
+      if (
+        parsedAttempt.details === currentCheckoutDetails &&
+        typeof parsedAttempt.clientSecret === "string" &&
+        parsedAttempt.clientSecret.trim()
+      ) {
+        savedClientSecret = parsedAttempt.clientSecret;
+      }
+    }
+  } catch {
+    savedClientSecret = undefined;
+  }
+
+  const clientSecret =
+    typeof location.state === "string" && location.state.trim()
+      ? location.state
+      : savedClientSecret;
+
+  if (!clientSecret || !cartItems.length) {
     return <Navigate to="/shipping" replace />;
+  }
+
+  if (couponStatus === "checking") {
+    return (
+      <main className="checkout-container">
+        <section className="checkout-card">
+          <p>Verifying your coupon and restoring your checkout...</p>
+        </section>
+      </main>
+    );
+  }
+
+  if (couponStatus === "invalid" || couponStatus === "error") {
+    return (
+      <main className="checkout-container">
+        <section className="checkout-card">
+          <h2>
+            {couponStatus === "invalid"
+              ? "Coupon is no longer valid"
+              : "Unable to verify coupon"}
+          </h2>
+          <p>
+            Please return to your cart and review your coupon before continuing
+            with payment.
+          </p>
+
+          <Link to="/cart">Return to cart</Link>
+        </section>
+      </main>
+    );
   }
 
   return (

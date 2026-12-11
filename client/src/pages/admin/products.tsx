@@ -1,15 +1,14 @@
 import { ReactElement, useEffect, useMemo } from "react";
 import toast from "react-hot-toast";
 import { FaBoxOpen, FaImage, FaPlus } from "react-icons/fa";
-import { useSelector } from "react-redux";
 import { Link, NavLink } from "react-router-dom";
 import { Column } from "react-table";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import TableHOC from "../../components/admin/TableHOC";
 import { SkeletonLoader } from "../../components/Loader";
 import { useAllProductsQuery } from "../../redux/api/productAPI";
-import { CustomError } from "../../types/api.types";
-import { userReducerInitialState } from "../../types/reducer.types";
+import { useAppSelector } from "../../redux/hooks";
+import { getErrorMessage } from "../../utils/features";
 
 interface DataType {
   photo: ReactElement;
@@ -43,9 +42,7 @@ const columns: Column<DataType>[] = [
 ];
 
 const Products = () => {
-  const { user } = useSelector(
-    (state: { userReducer: userReducerInitialState }) => state.userReducer,
-  );
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const { data, isLoading, isError, error } = useAllProductsQuery(
     user?._id ?? "",
@@ -56,8 +53,7 @@ const Products = () => {
 
   useEffect(() => {
     if (isError) {
-      const err = error as CustomError;
-      toast.error(err.data?.message || "Unable to load products.");
+      toast.error(error ? getErrorMessage(error) : "Unable to load products.");
     }
   }, [isError, error]);
 

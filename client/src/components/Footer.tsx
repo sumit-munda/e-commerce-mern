@@ -16,7 +16,7 @@ const Footer = () => {
               shopping experience.
             </p>
 
-            <Link to="/search" className="site-footer__shop-link">
+            <Link to="/shop" className="site-footer__shop-link">
               Explore products <FaArrowRight />
             </Link>
           </div>
@@ -24,7 +24,7 @@ const Footer = () => {
           <div className="site-footer__column">
             <h3>Explore</h3>
             <Link to="/">Home</Link>
-            <Link to="/search">Shop Products</Link>
+            <Link to="/shop">Shop Products</Link>
             <Link to="/cart">Shopping Cart</Link>
           </div>
 

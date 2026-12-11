@@ -1,93 +1,53 @@
-import axios from "axios";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { FaArrowRight, FaShoppingBag, FaTag } from "react-icons/fa";
-import { useDispatch, useSelector } from "react-redux";
 import { Link } from "react-router-dom";
 import CartItemCard from "../components/CartItemCard";
+import useCouponValidation from "../hooks/useCouponValidation";
+import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import {
-  addToCart,
   calculatePrice,
-  discountApplied,
   removeCartItem,
+  setCouponCode,
+  updateCartItem,
 } from "../redux/reducer/cartReducer";
-import { server } from "../redux/store";
-import { CartReducerInitialState } from "../types/reducer.types";
-import { CartItem } from "../types/types";
-
-type CouponStatus = "idle" | "checking" | "valid" | "invalid";
+import type { CartItem } from "../types/types";
 
 const formatPrice = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
 const CartPage = () => {
-  const { cartItems, subtotal, tax, total, shippingCharges, discount } =
-    useSelector(
-      (state: { cartReducer: CartReducerInitialState }) => state.cartReducer,
-    );
+  const {
+    cartItems,
+    subtotal,
+    tax,
+    total,
+    shippingCharges,
+    discount,
+    couponCode,
+  } = useAppSelector((state) => state.cartReducer);
 
-  const dispatch = useDispatch();
-
-  const [couponCode, setCouponCode] = useState("");
-  const [couponStatus, setCouponStatus] = useState<CouponStatus>("idle");
+  const dispatch = useAppDispatch();
 
   const incrementHandler = (cartItem: CartItem) => {
     if (cartItem.quantity >= cartItem.stock) return;
 
-    dispatch(addToCart({ ...cartItem, quantity: cartItem.quantity + 1 }));
+    dispatch(updateCartItem({ ...cartItem, quantity: cartItem.quantity + 1 }));
   };
 
   const decrementHandler = (cartItem: CartItem) => {
     if (cartItem.quantity <= 1) return;
 
-    dispatch(addToCart({ ...cartItem, quantity: cartItem.quantity - 1 }));
+    dispatch(updateCartItem({ ...cartItem, quantity: cartItem.quantity - 1 }));
   };
 
   const removeHandler = (productId: string) => {
     dispatch(removeCartItem(productId));
   };
 
-  // Recalculate whenever cart contents or discount changes.
+  const couponStatus = useCouponValidation(couponCode, cartItems.length);
+
   useEffect(() => {
     dispatch(calculatePrice());
   }, [cartItems, discount, dispatch]);
-
-  // Validate coupon after the user stops typing.
-  useEffect(() => {
-    const code = couponCode.trim();
-    const { token, cancel } = axios.CancelToken.source();
-
-    if (!code || cartItems.length === 0) {
-      dispatch(discountApplied(0));
-      setCouponStatus("idle");
-
-      return () => cancel();
-    }
-
-    dispatch(discountApplied(0));
-    setCouponStatus("checking");
-
-    const timeOutId = setTimeout(() => {
-      axios
-        .get(`${server}/api/v1/payment/discount`, {
-          params: { coupon: code },
-          cancelToken: token,
-        })
-        .then((response) => {
-          dispatch(discountApplied(response.data.discount));
-          setCouponStatus("valid");
-        })
-        .catch((error) => {
-          if (axios.isCancel(error)) return;
-
-          dispatch(discountApplied(0));
-          setCouponStatus("invalid");
-        });
-    }, 700);
-
-    return () => {
-      clearTimeout(timeOutId);
-      cancel();
-    };
-  }, [couponCode, cartItems.length, dispatch]);
 
   const itemCount = cartItems.reduce((count, item) => count + item.quantity, 0);
 
@@ -102,7 +62,7 @@ const CartPage = () => {
           </p>
         </div>
 
-        <Link to="/search" className="cart-page__continue">
+        <Link to="/shop" className="cart-page__continue">
           Continue shopping <FaArrowRight />
         </Link>
       </header>
@@ -139,7 +99,9 @@ const CartPage = () => {
                 id="coupon-code"
                 placeholder="Enter coupon code"
                 value={couponCode}
-                onChange={(event) => setCouponCode(event.target.value)}
+                onChange={(event) =>
+                  dispatch(setCouponCode(event.target.value))
+                }
                 autoComplete="off"
                 aria-describedby="coupon-feedback"
               />
@@ -153,6 +115,8 @@ const CartPage = () => {
                 {couponStatus === "valid" &&
                   `${formatPrice(discount)} discount applied.`}
                 {couponStatus === "invalid" && "Invalid coupon code."}
+                {couponStatus === "error" &&
+                  "Unable to verify coupon. Please try again."}
               </div>
             </div>
 
@@ -205,7 +169,7 @@ const CartPage = () => {
           <h2>Your cart is empty</h2>
           <p>Looks like you haven't added anything to your cart yet.</p>
 
-          <Link to="/search">
+          <Link to="/shop">
             Explore products <FaArrowRight />
           </Link>
         </div>

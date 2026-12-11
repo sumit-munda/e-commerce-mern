@@ -1,16 +1,15 @@
 import { useEffect } from "react";
 import toast from "react-hot-toast";
-import { useSelector } from "react-redux";
 
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import { DoughnutChart, PieChart } from "../../../components/admin/Charts";
 import { SkeletonLoader } from "../../../components/Loader";
 import { usePieQuery } from "../../../redux/api/dashboardAPI";
-import { RootState } from "../../../redux/store";
-import { CustomError } from "../../../types/api.types";
+import { useAppSelector } from "../../../redux/hooks";
+import { getErrorMessage } from "../../../utils/features";
 
 const PieCharts = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const {
     data,
@@ -23,7 +22,7 @@ const PieCharts = () => {
 
   const charts = data?.charts;
 
-  const order = charts?.orderFullfillment ?? {
+  const order = charts?.orderFulfillment ?? {
     processing: 0,
     shipped: 0,
     delivered: 0,
@@ -57,8 +56,7 @@ const PieCharts = () => {
 
   useEffect(() => {
     if (isError) {
-      const err = error as CustomError;
-      toast.error(err?.data?.message || "Unable to load chart data.");
+      toast.error(error ? getErrorMessage(error) :"Unable to load chart data.");
     }
   }, [isError, error]);
 

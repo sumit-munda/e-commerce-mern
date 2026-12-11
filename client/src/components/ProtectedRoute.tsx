@@ -1,7 +1,6 @@
 import type { ReactElement } from "react";
-import { useSelector } from "react-redux";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
-import type { RootState } from "../redux/store";
+import { useAppSelector } from "../redux/hooks";
 
 interface Props {
   children?: ReactElement;
@@ -16,7 +15,7 @@ const ProtectedRoute = ({
   guestOnly,
   redirect,
 }: Props) => {
-  const user = useSelector((state: RootState) => state.userReducer.user);
+  const user = useAppSelector((state) => state.userReducer.user);
   const location = useLocation();
 
   // Not signed in

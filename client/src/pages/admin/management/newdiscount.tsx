@@ -2,13 +2,14 @@ import axios from "axios";
 import { FormEvent, useState } from "react";
 import toast from "react-hot-toast";
 import { FaTicketAlt } from "react-icons/fa";
-import { useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
 import AdminSidebar from "../../../components/admin/AdminSidebar";
-import { RootState, server } from "../../../redux/store";
+import server from "../../../config";
+import { useAppSelector } from "../../../redux/hooks";
+import getAuthHeaders from "../../../utils/authHeaders";
 
 const NewDiscount = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
   const navigate = useNavigate();
 
   const [code, setCode] = useState("");
@@ -21,8 +22,15 @@ const NewDiscount = () => {
     const trimmedCode = code.trim();
     const discountAmount = Number(amount);
 
-    if (!trimmedCode || !Number.isFinite(discountAmount) || discountAmount <= 0) {
-      toast.error("Enter a valid coupon code and discount amount.");
+    if (
+      !trimmedCode ||
+      !Number.isFinite(discountAmount) ||
+      discountAmount <= 0 ||
+      discountAmount > 100000
+    ) {
+      toast.error(
+        "Enter a valid coupon code and discount amount (₹0.01–₹100,000).",
+      );
       return;
     }
 
@@ -38,14 +46,19 @@ const NewDiscount = () => {
         `${server}/api/v1/payment/coupons?id=${user._id}`,
         { code: trimmedCode, amount: discountAmount },
         {
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(await getAuthHeaders()),
+          },
           withCredentials: true,
         },
       );
 
       if (data.success) {
         toast.success(data.message);
-        navigate("/admin/discounts");
+        navigate("/admin/discounts", {
+          state: { refreshDiscounts: true },
+        });
       }
     } catch (error) {
       const message = axios.isAxiosError(error)

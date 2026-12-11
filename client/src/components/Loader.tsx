@@ -1,7 +1,8 @@
 const Loader = () => {
   return (
-    <section className="loader">
-      <div></div>
+    <section className="loader" role="status" aria-label="Loading">
+      <div className="loader__spinner" />
+      <span className="loader__text">Loading</span>
     </section>
   );
 };
@@ -16,17 +17,20 @@ interface SkeletonProps {
 }
 
 export const SkeletonLoader = ({
-  width = "unset",
+  width = "100%",
   length = 3,
+  height = "30px",
   containerHeight = "unset",
 }: SkeletonProps) => {
-  const skeletons = Array.from({ length }, (_, idx) => (
-    <div key={idx} className="skeleton-shape"></div>
-  ));
-
   return (
-    <div className="skeleton-loader" style={{ width, height: containerHeight }}>
-      {skeletons}
+    <div
+      className="skeleton-loader"
+      style={{ width, minHeight: containerHeight }}
+      aria-hidden="true"
+    >
+      {Array.from({ length }, (_, idx) => (
+        <div key={idx} className="skeleton-shape" style={{ height }}></div>
+      ))}
     </div>
   );
 };

@@ -1,21 +1,23 @@
 import axios from "axios";
-import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { BiArrowBack } from "react-icons/bi";
 import { FaArrowRight, FaTruck } from "react-icons/fa";
-import { useDispatch, useSelector } from "react-redux";
 import { useNavigate } from "react-router-dom";
+import server from "../config";
+import { useAppDispatch, useAppSelector } from "../redux/hooks";
 import { saveShippingInfo } from "../redux/reducer/cartReducer";
-import { server } from "../redux/store";
-import { CartReducerInitialState } from "../types/reducer.types";
+import getAuthHeaders from "../utils/authHeaders";
 
 const ShippingPage = () => {
-  const { cartItems, total, shippingInfo: savedShippingInfo } = useSelector(
-    (state: { cartReducer: CartReducerInitialState }) => state.cartReducer,
-  );
+  const {
+    cartItems,
+    couponCode,
+    shippingInfo: savedShippingInfo,
+  } = useAppSelector((state) => state.cartReducer);
 
   const navigate = useNavigate();
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   const [shippingInfo, setShippingInfo] = useState(savedShippingInfo);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -45,19 +47,76 @@ const ShippingPage = () => {
 
     setIsSubmitting(true);
 
+    const orderItems = cartItems.map(({ productId, quantity }) => ({
+      productId,
+      quantity,
+    }));
+
+    const checkoutDetails = JSON.stringify({
+      shippingInfo,
+      orderItems,
+      couponCode: couponCode.trim().toUpperCase(),
+    });
+
+    const storageKey = `ecom-city-checkout-attempt`;
+
+    let checkoutAttemptId: string;
+
+    const savedAttempt = sessionStorage.getItem(storageKey);
+
+    if (savedAttempt) {
+      try {
+        const parsedAttempt = JSON.parse(savedAttempt);
+
+        if (
+          parsedAttempt.details === checkoutDetails &&
+          typeof parsedAttempt.id === "string"
+        ) {
+          checkoutAttemptId = parsedAttempt.id;
+        } else {
+          checkoutAttemptId = crypto.randomUUID();
+        }
+      } catch {
+        checkoutAttemptId = crypto.randomUUID();
+      }
+    } else {
+      checkoutAttemptId = crypto.randomUUID();
+    }
+
+    sessionStorage.setItem(
+      storageKey,
+      JSON.stringify({
+        id: checkoutAttemptId,
+        details: checkoutDetails,
+      }),
+    );
+
     try {
       dispatch(saveShippingInfo(shippingInfo));
 
       const { data } = await axios.post(
         `${server}/api/v1/payment/create`,
         {
-          amount: total,
+          checkoutAttemptId,
+          shippingInfo,
+          orderItems,
+          couponCode: couponCode.trim() || undefined,
         },
         {
           headers: {
             "Content-Type": "application/json",
+            ...(await getAuthHeaders()),
           },
         },
+      );
+
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          id: checkoutAttemptId,
+          details: checkoutDetails,
+          clientSecret: data.clientSecret,
+        }),
       );
 
       navigate("/pay", {

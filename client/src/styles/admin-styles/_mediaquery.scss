@@ -1,4 +1,4 @@
-@media screen and (width<= 1200px) {
+@media screen and (width <= 1200px) {
   .admin-container {
     overflow: auto;
   }
@@ -10,131 +10,20 @@
       justify-content: center;
       flex-wrap: wrap;
     }
+
     .graph-container {
       padding: 2rem;
     }
+
     .transaction-container {
       padding: 2rem;
       height: unset;
     }
   }
-
-  .product-management {
-    padding: 2rem;
-  }
 }
 
-@media screen and (width<= 1100px) {
-  .home {
-    > div {
-      flex-direction: column;
-      > aside {
-        width: 100%;
-        > ul {
-          flex-direction: row;
-          overflow: auto;
-        }
-      }
-    }
-  }
-
+@media screen and (width <= 1100px) {
   .admin-container {
     grid-template-columns: 1fr !important;
-  }
-}
-
-@media screen and (width<= 768px) {
-  .our-clients {
-    padding: 2rem;
-  }
-
-  .our-services {
-    padding: 2rem;
-    > ul {
-      grid-template-columns: 1fr;
-      gap: 4rem;
-      > li {
-        > section {
-          > h3 {
-            font-size: 1.2rem;
-          }
-          > p {
-            font-size: 0.8rem;
-          }
-        }
-      }
-    }
-  }
-
-  .footer {
-    .footer-row {
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-    }
-    .footer-col h4 {
-      &:after {
-        left: 50%;
-        transform: translateX(-50%);
-      }
-    }
-
-    .social-links {
-      align-items: center;
-    }
-  }
-
-  .cart {
-    display: block;
-    padding: 2rem;
-
-    > main {
-      width: 100%;
-    }
-    > aside {
-      width: 100%;
-    }
-  }
-
-  .cartitem {
-    width: 100%;
-    > img {
-      width: 3rem;
-      height: 3rem;
-    }
-    > div {
-      flex-direction: column;
-      gap: 0;
-    }
-  }
-
-  .product-search-page {
-    display: block;
-    padding: 0;
-
-    > aside {
-      @include flex(row, space-between, center);
-      flex-wrap: wrap;
-      box-shadow: none;
-      > h2 {
-        @include heading;
-        font-size: 1.2rem;
-      }
-    }
-    > main > input {
-      width: 100%;
-      border: 1px solid rgba(212, 212, 212, 0.379);
-    }
-  }
-}
-
-@media screen and (width<= 600px) {
-  .product-management {
-    flex-direction: column;
-    align-items: center;
-    padding: 0;
-    > section {
-      max-width: 400px;
-    }
   }
 }

@@ -2,6 +2,10 @@
 .dashboard {
   margin-right: 1rem;
   padding: 2rem;
+  height: auto;
+  min-height: 100vh;
+  overflow-x: clip;
+  overflow-y: visible;
 
   .dashboard-header {
     display: flex;
@@ -34,7 +38,7 @@
     display: grid;
     width: 36px;
     height: 36px;
-    padding-top: .5rem;
+    padding-top: 0.5rem;
     flex-shrink: 0;
     place-items: center;
     border-radius: 50%;
@@ -355,11 +359,4 @@
     height: 100vh;
     align-self: start;
   }
-}
-
-.dashboard {
-  height: auto;
-  min-height: 100vh;
-  overflow-x: clip;
-  overflow-y: visible;
 }

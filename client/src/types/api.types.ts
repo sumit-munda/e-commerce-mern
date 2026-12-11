@@ -1,24 +1,14 @@
-import {
+import type {
   Bar,
-  CartItem,
   CouponType,
   Line,
   Order,
   Pie,
   Product,
   Review,
-  ShippingInfo,
   Stats,
-  User,
+  User
 } from "./types";
-
-export type CustomError = {
-  status: number;
-  data: {
-    message: string;
-    success: boolean;
-  };
-};
 
 export type MessageResponse = {
   success: boolean;
@@ -97,14 +87,7 @@ export type DeleteProductRequest = {
 };
 
 export type NewOrderRequest = {
-  shippingInfo: ShippingInfo;
-  orderItems: CartItem[];
-  subtotal: number;
-  tax: number;
-  shippingCharges: number;
-  discount: number;
-  total: number;
-  user: string;
+  paymentIntentId: string;
 };
 
 export type UpdateOrderRequest = {

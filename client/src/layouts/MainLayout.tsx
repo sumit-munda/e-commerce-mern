@@ -1,12 +1,11 @@
-import { useSelector } from "react-redux";
 import { Outlet } from "react-router-dom";
 import Footer from "../components/Footer";
 import Header from "../components/Header";
 import ScrollToTop from "../components/ScrollToTop";
-import type { RootState } from "../redux/store";
+import { useAppSelector } from "../redux/hooks";
 
 const MainLayout = () => {
-  const user = useSelector((state: RootState) => state.userReducer.user);
+  const user = useAppSelector((state) => state.userReducer.user);
 
   return (
     <>

@@ -10,9 +10,8 @@ import {
 } from "react-icons/fa";
 import { NavLink } from "react-router-dom";
 import { auth } from "../firebase";
+import { useAppSelector } from "../redux/hooks";
 import type { User } from "../types/types";
-import { useSelector } from "react-redux";
-import type { RootState } from "../redux/store";
 
 interface PropsType {
   user: User | null;
@@ -22,7 +21,7 @@ const Header = ({ user }: PropsType) => {
   const [isOpen, setIsOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
 
-  const cartCount = useSelector((state: RootState) =>
+  const cartCount = useAppSelector((state) =>
     state.cartReducer.cartItems.reduce(
       (total, item) => total + item.quantity,
       0,
@@ -79,12 +78,12 @@ const Header = ({ user }: PropsType) => {
           <NavLink to="/" end>
             Home
           </NavLink>
-          <NavLink to="/search">Shop</NavLink>
+          <NavLink to="/shop">Shop</NavLink>
         </nav>
 
         <div className="site-header__actions">
           <NavLink
-            to="/search"
+            to="/shop"
             className="site-header__icon-link"
             aria-label="Search products"
           >

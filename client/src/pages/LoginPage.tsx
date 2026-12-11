@@ -1,15 +1,13 @@
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import { GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { FaBoxOpen, FaShieldAlt, FaTruck } from "react-icons/fa";
 import { FcGoogle } from "react-icons/fc";
-import { useDispatch } from "react-redux";
 import { useLocation, useNavigate } from "react-router-dom";
 import { auth } from "../firebase";
 import { getUser, useLoginMutation } from "../redux/api/userAPI";
+import { useAppDispatch } from "../redux/hooks";
 import { userExist } from "../redux/reducer/userReducer";
-import { MessageResponse } from "../types/api.types";
 
 const LoginPage = () => {
   const location = useLocation();
@@ -18,7 +16,7 @@ const LoginPage = () => {
   const [login, { isLoading }] = useLoginMutation();
   const [isSigningIn, setIsSigningIn] = useState(false);
 
-  const dispatch = useDispatch();
+  const dispatch = useAppDispatch();
 
   const loginHandler = async () => {
     if (isSigningIn) return;
@@ -48,14 +46,26 @@ const LoginPage = () => {
 
         toast.success(res.data?.message || "Signed in successfully");
 
-        const from = (
-          location.state as { from?: { pathname?: string } } | null
-        )?.from?.pathname;
+        const from = (location.state as { from?: { pathname?: string } } | null)
+          ?.from?.pathname;
 
-        navigate(from || "/", { replace: true });
+        const destination =
+          from?.startsWith("/") && !from.startsWith("//") ? from : "/";
+
+        navigate(destination, { replace: true });
       } else {
-        const error = res.error as FetchBaseQueryError;
-        const message = (error.data as MessageResponse)?.message;
+        const error = res.error;
+        let message: string | undefined;
+
+        if (
+          "data" in error &&
+          typeof error.data === "object" &&
+          error.data !== null &&
+          "message" in error.data &&
+          typeof error.data.message === "string"
+        ) {
+          message = error.data.message;
+        }
 
         toast.error(message || "Unable to sign in. Please try again.");
       }
@@ -72,9 +82,7 @@ const LoginPage = () => {
     <main className="login-page">
       <div className="login-page__container">
         <section className="login-page__welcome">
-          <span className="login-page__eyebrow">
-            WELCOME TO ECOM CITY
-          </span>
+          <span className="login-page__eyebrow">WELCOME TO ECOM CITY</span>
 
           <h1>
             Shopping made
@@ -83,9 +91,8 @@ const LoginPage = () => {
           </h1>
 
           <p className="login-page__description">
-            Your everyday shopping destination. Discover products,
-            enjoy a smooth checkout and keep track of every order
-            from one place.
+            Your everyday shopping destination. Discover products, enjoy a
+            smooth checkout and keep track of every order from one place.
           </p>
 
           <div className="login-page__benefits">
@@ -148,9 +155,7 @@ const LoginPage = () => {
             aria-busy={isBusy}
           >
             <FcGoogle />
-            <span>
-              {isBusy ? "Signing in..." : "Continue with Google"}
-            </span>
+            <span>{isBusy ? "Signing in..." : "Continue with Google"}</span>
           </button>
 
           <div className="login-form__divider">
@@ -158,8 +163,8 @@ const LoginPage = () => {
           </div>
 
           <p className="login-form__note">
-            By continuing, you can access your cart, manage your
-            orders and enjoy your shopping experience.
+            By continuing, you can access your cart, manage your orders and
+            enjoy your shopping experience.
           </p>
         </section>
       </div>

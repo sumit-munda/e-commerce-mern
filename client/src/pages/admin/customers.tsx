@@ -1,8 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
 import type { ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { FaArrowRight, FaImage, FaTrash, FaUsers } from "react-icons/fa";
-import { useSelector } from "react-redux";
 import type { Column } from "react-table";
 import AdminSidebar from "../../components/admin/AdminSidebar";
 import TableHOC from "../../components/admin/TableHOC";
@@ -11,9 +10,8 @@ import {
   useAllUsersQuery,
   useDeleteUserMutation,
 } from "../../redux/api/userAPI";
-import type { RootState } from "../../redux/store";
-import type { CustomError } from "../../types/api.types";
-import { responseToast } from "../../utils/features";
+import { useAppSelector } from "../../redux/hooks";
+import { getErrorMessage, responseToast } from "../../utils/features";
 
 interface DataType {
   avatar: ReactElement;
@@ -61,7 +59,7 @@ const CustomerAvatar = ({ photo, name }: { photo?: string; name: string }) => {
 };
 
 const Customers = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
 
   const { isLoading, data, isError, error } = useAllUsersQuery(
     user?._id ?? "",
@@ -73,32 +71,35 @@ const Customers = () => {
   const [deleteUser] = useDeleteUserMutation();
   const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
 
-  const deleteHandler = useCallback(async (userId: string, name: string) => {
-    if (!user?._id || deletingUserId) return;
+  const deleteHandler = useCallback(
+    async (userId: string, name: string) => {
+      if (!user?._id || deletingUserId) return;
 
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${name}'s account? This action cannot be undone.`,
-    );
+      const confirmed = window.confirm(
+        `Are you sure you want to delete ${name}'s account? This action cannot be undone.`,
+      );
 
-    if (!confirmed) return;
+      if (!confirmed) return;
 
-    setDeletingUserId(userId);
+      setDeletingUserId(userId);
 
-    try {
-      const res = await deleteUser({
-        userId,
-        adminUserId: user._id,
-      });
+      try {
+        const res = await deleteUser({
+          userId,
+          adminUserId: user._id,
+        });
 
-      responseToast(res, null, "");
-    } catch {
-      toast.error("Unable to delete this customer. Please try again.");
-    } finally {
-      setDeletingUserId(null);
-    }
-  }, [user?._id, deletingUserId, deleteUser]);
+        responseToast(res, null, "");
+      } catch {
+        toast.error("Unable to delete this customer. Please try again.");
+      } finally {
+        setDeletingUserId(null);
+      }
+    },
+    [user?._id, deletingUserId, deleteUser],
+  );
 
-  const users = useMemo(() => data?.users ?? [], [data?.users])
+  const users = useMemo(() => data?.users ?? [], [data?.users]);
 
   const rows = useMemo<DataType[]>(
     () =>
@@ -152,10 +153,11 @@ const Customers = () => {
     [rows],
   );
 
-  if (isError) {
-    const err = error as CustomError;
-    toast.error(err.data?.message || "Unable to load customers.");
-  }
+  useEffect(() => {
+    if (isError) {
+      toast.error(error ? getErrorMessage(error) : "Unable to load customers.");
+    }
+  }, [isError, error]);
 
   return (
     <div className="admin-container">

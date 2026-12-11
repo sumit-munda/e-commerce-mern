@@ -24,13 +24,13 @@ const formatDate = (date: string) =>
 const OrderDetailsPage = () => {
   const { id } = useParams();
 
-  const { isLoading, data, isError } = useOrderDetailsQuery(id ?? "", {
+  const { isFetching, currentData, isError } = useOrderDetailsQuery(id ?? "", {
     skip: !id,
   });
 
   if (!id || isError) return <Navigate to="/404" replace />;
 
-  if (isLoading) {
+  if (isFetching) {
     return (
       <main className="order-details-page">
         <div className="order-details-container">
@@ -40,7 +40,7 @@ const OrderDetailsPage = () => {
     );
   }
 
-  const order = data?.order;
+  const order = currentData?.order;
 
   if (!order) return <Navigate to="/404" replace />;
 

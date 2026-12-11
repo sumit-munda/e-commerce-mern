@@ -6,9 +6,6 @@ import { CART_STORAGE_KEY, cartReducer } from "./reducer/cartReducer";
 import { orderAPI } from "./api/orderAPI";
 import { dashboardAPI } from "./api/dashboardAPI";
 
-// export const server = "https://backend.bigbug.in";
-export const server = "http://localhost:5000";
-
 export const store = configureStore({
   reducer: {
     [userAPI.reducerPath]: userAPI.reducer,
@@ -19,22 +16,40 @@ export const store = configureStore({
     [dashboardAPI.reducerPath]: dashboardAPI.reducer,
   },
   middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware()
-      .concat(userAPI.middleware)
-      .concat(productAPI.middleware)
-      .concat(orderAPI.middleware)
-      .concat(dashboardAPI.middleware),
+    getDefaultMiddleware().concat(
+      userAPI.middleware,
+      productAPI.middleware,
+      orderAPI.middleware,
+      dashboardAPI.middleware,
+    ),
 });
 
 // Persist cart items and shipping information after every Redux update.
 if (typeof window !== "undefined") {
-  store.subscribe(() => {
-    try {
-      const { cartItems, shippingInfo } = store.getState().cartReducer;
+  let previousCartItems = store.getState().cartReducer.cartItems;
+  let previousShippingInfo = store.getState().cartReducer.shippingInfo;
+  let previousCouponCode = store.getState().cartReducer.couponCode;
 
+  store.subscribe(() => {
+    const { cartItems, shippingInfo, couponCode } =
+      store.getState().cartReducer;
+
+    if (
+      cartItems === previousCartItems &&
+      shippingInfo === previousShippingInfo &&
+      couponCode === previousCouponCode
+    ) {
+      return;
+    }
+
+    previousCartItems = cartItems;
+    previousShippingInfo = shippingInfo;
+    previousCouponCode = couponCode;
+
+    try {
       localStorage.setItem(
         CART_STORAGE_KEY,
-        JSON.stringify({ cartItems, shippingInfo }),
+        JSON.stringify({ cartItems, shippingInfo, couponCode }),
       );
     } catch (error) {
       console.error("Unable to persist cart:", error);
@@ -43,3 +58,4 @@ if (typeof window !== "undefined") {
 }
 
 export type RootState = ReturnType<typeof store.getState>;
+export type AppDispatch = typeof store.dispatch;

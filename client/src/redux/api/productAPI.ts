@@ -1,5 +1,6 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import {
+import { createApi } from "@reduxjs/toolkit/query/react";
+import server from "../../config";
+import type {
   AdminProductsResponse,
   AllProductsResponse,
   AllReviewsResponse,
@@ -13,22 +14,11 @@ import {
   SearchProductsResponse,
   UpdateProductRequest,
 } from "../../types/api.types";
-
-// const server = "https://backend.bigbug.in";
-const server = "http://localhost:5000";
+import createAuthenticatedBaseQuery from "./baseQuery";
 
 export const productAPI = createApi({
   reducerPath: "productApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: `${server}/api/v1/products`,
-    prepareHeaders: (headers) => {
-      const token = localStorage.getItem("token");
-      if (token) {
-        headers.set("authorization", `Bearer ${token}`);
-      }
-      return headers;
-    },
-  }),
+  baseQuery: createAuthenticatedBaseQuery(`${server}/api/v1/products`),
   tagTypes: ["products"],
   endpoints: (builder) => ({
     latestProducts: builder.query<AllProductsResponse, void>({
@@ -39,7 +29,7 @@ export const productAPI = createApi({
       query: (id) => `/admin-products?id=${id}`,
       providesTags: ["products"],
     }),
-    categories: builder.query<CategoriesResponse, string>({
+    categories: builder.query<CategoriesResponse, void>({
       query: () => `/categories`,
       providesTags: ["products"],
     }),

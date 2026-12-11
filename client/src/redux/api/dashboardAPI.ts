@@ -1,19 +1,16 @@
-import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
-import {
+import { createApi } from "@reduxjs/toolkit/query/react";
+import server from "../../config";
+import type {
   BarResponse,
   LineResponse,
   PieResponse,
   StatsResponse,
 } from "../../types/api.types";
-
-// const server = "https://backend.bigbug.in";
-const server = "http://localhost:5000";
+import createAuthenticatedBaseQuery from "./baseQuery";
 
 export const dashboardAPI = createApi({
   reducerPath: "dashboardApi",
-  baseQuery: fetchBaseQuery({
-    baseUrl: `${server}/api/v1/dashboard`,
-  }),
+  baseQuery: createAuthenticatedBaseQuery(`${server}/api/v1/dashboard`),
   endpoints: (builder) => ({
     stats: builder.query<StatsResponse, string>({
       query: (id) => `/stats?id=${id}`,

@@ -1,11 +1,10 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
-import { CartReducerInitialState } from "../../types/reducer.types";
-import { CartItem, ShippingInfo } from "../../types/types";
+import type { CartReducerInitialState } from "../../types/reducer.types";
+import type { CartItem, ShippingInfo } from "../../types/types";
 
 export const CART_STORAGE_KEY = "ecom-city-cart";
 
 const emptyState: CartReducerInitialState = {
-  loading: false,
   cartItems: [],
   subtotal: 0,
   tax: 0,
@@ -19,6 +18,7 @@ const emptyState: CartReducerInitialState = {
     country: "",
     pinCode: "",
   },
+  couponCode: "",
 };
 
 const getInitialState = (): CartReducerInitialState => {
@@ -32,6 +32,7 @@ const getInitialState = (): CartReducerInitialState => {
     const parsed = JSON.parse(savedCart) as {
       cartItems?: CartItem[];
       shippingInfo?: ShippingInfo;
+      couponCode?: string;
     };
 
     const cartItems = Array.isArray(parsed.cartItems)
@@ -50,9 +51,29 @@ const getInitialState = (): CartReducerInitialState => {
         )
       : [];
 
-    const shippingInfo = {
-      ...emptyState.shippingInfo,
-      ...(parsed.shippingInfo ?? {}),
+    const savedShippingInfo = parsed.shippingInfo;
+
+    const shippingInfo: ShippingInfo = {
+      address:
+        typeof savedShippingInfo?.address === "string"
+          ? savedShippingInfo.address
+          : "",
+      city:
+        typeof savedShippingInfo?.city === "string"
+          ? savedShippingInfo.city
+          : "",
+      state:
+        typeof savedShippingInfo?.state === "string"
+          ? savedShippingInfo.state
+          : "",
+      country:
+        typeof savedShippingInfo?.country === "string"
+          ? savedShippingInfo.country
+          : "",
+      pinCode:
+        typeof savedShippingInfo?.pinCode === "string"
+          ? savedShippingInfo.pinCode
+          : "",
     };
 
     const subtotal = cartItems.reduce(
@@ -69,6 +90,8 @@ const getInitialState = (): CartReducerInitialState => {
       ...emptyState,
       cartItems,
       shippingInfo,
+      couponCode:
+        typeof parsed.couponCode === "string" ? parsed.couponCode : "",
       subtotal,
       tax,
       shippingCharges,
@@ -86,28 +109,55 @@ export const cartReducer = createSlice({
   initialState,
   reducers: {
     addToCart: (state, action: PayloadAction<CartItem>) => {
-      state.loading = true;
-
-      const index = state.cartItems.findIndex(
-        (i) => i.productId === action.payload.productId,
+      const existingItem = state.cartItems.find(
+        (item) => item.productId === action.payload.productId,
       );
 
-      if (index !== -1) state.cartItems[index] = action.payload;
-      else state.cartItems.push(action.payload);
+      if (existingItem) {
+        existingItem.quantity = Math.min(
+          existingItem.quantity + action.payload.quantity,
+          action.payload.stock,
+        );
+        existingItem.stock = action.payload.stock;
+        existingItem.price = action.payload.price;
+        existingItem.name = action.payload.name;
+        existingItem.photo = action.payload.photo;
+      } else {
+        state.cartItems.push({
+          ...action.payload,
+          quantity: Math.min(action.payload.quantity, action.payload.stock),
+        });
+      }
+    },
 
-      state.loading = false;
+    updateCartItem: (state, action: PayloadAction<CartItem>) => {
+      const index = state.cartItems.findIndex(
+        (item) => item.productId === action.payload.productId,
+      );
+
+      if (index === -1) return;
+
+      const { quantity, stock, price } = action.payload;
+
+      if (
+        !Number.isInteger(quantity) ||
+        quantity < 1 ||
+        !Number.isInteger(stock) ||
+        stock < quantity ||
+        !Number.isFinite(price) ||
+        price < 0
+      ) {
+        return;
+      }
+
+      state.cartItems[index] = action.payload;
     },
 
     removeCartItem: (state, action: PayloadAction<string>) => {
-      state.loading = true;
-
       state.cartItems = state.cartItems.filter(
-        (i) => i.productId !== action.payload,
+        (item) => item.productId !== action.payload,
       );
-
-      state.loading = false;
     },
-
     calculatePrice: (state) => {
       const subtotal = state.cartItems.reduce(
         (total, item) => total + item.price * item.quantity,
@@ -115,14 +165,27 @@ export const cartReducer = createSlice({
       );
 
       state.subtotal = subtotal;
-      state.shippingCharges = state.subtotal > 1000 ? 0 : 200;
-      state.tax = Math.round(state.subtotal * 0.18);
+      state.shippingCharges =
+        state.cartItems.length === 0 || subtotal > 1000 ? 0 : 200;
+      state.tax = Math.round(subtotal * 0.18);
+
+      state.discount = Math.min(Math.max(0, state.discount), subtotal);
+
       state.total =
-        state.subtotal + state.tax + state.shippingCharges - state.discount;
+        subtotal + state.tax + state.shippingCharges - state.discount;
     },
 
     discountApplied: (state, action: PayloadAction<number>) => {
-      state.discount = action.payload;
+      const discount = action.payload;
+
+      state.discount =
+        Number.isFinite(discount) && discount >= 0
+          ? Math.min(discount, state.subtotal)
+          : 0;
+    },
+
+    setCouponCode: (state, action: PayloadAction<string>) => {
+      state.couponCode = action.payload.trim().toUpperCase();
     },
 
     saveShippingInfo: (state, action: PayloadAction<ShippingInfo>) => {
@@ -134,9 +197,11 @@ export const cartReducer = createSlice({
 
 export const {
   addToCart,
+  updateCartItem,
   removeCartItem,
   calculatePrice,
   discountApplied,
+  setCouponCode,
   saveShippingInfo,
   resetCart,
 } = cartReducer.actions;

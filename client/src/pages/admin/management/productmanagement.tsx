@@ -2,13 +2,7 @@ import { useFileHandler } from "6pp";
 import type { FormEvent } from "react";
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import {
-  FaImage,
-  FaSave,
-  FaTrash,
-  FaUpload
-} from "react-icons/fa";
-import { useSelector } from "react-redux";
+import { FaImage, FaSave, FaTrash, FaUpload } from "react-icons/fa";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import { SkeletonLoader } from "../../../components/Loader";
@@ -17,19 +11,21 @@ import {
   useProductDetailsQuery,
   useUpdateProductMutation,
 } from "../../../redux/api/productAPI";
-import type { userReducerInitialState } from "../../../types/reducer.types";
-import { responseToast, transformImage } from "../../../utils/features";
+import { useAppSelector } from "../../../redux/hooks";
+import {
+  getErrorMessage,
+  responseToast,
+  transformImage,
+} from "../../../utils/features";
 
 const ProductManagement = () => {
-  const { user } = useSelector(
-    (state: { userReducer: userReducerInitialState }) => state.userReducer,
-  );
+  const { user } = useAppSelector((state) => state.userReducer);
 
-  const navigate = useNavigate()
+  const navigate = useNavigate();
 
   const { id } = useParams();
 
-  const { data, isLoading, isError } = useProductDetailsQuery(id ?? "", {
+  const { data, isLoading, isError, error } = useProductDetailsQuery(id ?? "", {
     skip: !id,
   });
 
@@ -141,6 +137,12 @@ const ProductManagement = () => {
       setIsDeleting(false);
     }
   };
+
+  useEffect(() => {
+    if (isError && error) {
+      toast.error(getErrorMessage(error));
+    }
+  }, [isError, error]);
 
   if (isError || (!isLoading && !product)) {
     return <Navigate to="/404" replace />;

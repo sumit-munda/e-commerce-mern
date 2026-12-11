@@ -3,7 +3,6 @@ import type { RouteObject } from "react-router-dom";
 
 import AdminLayout from "../layouts/AdminLayout";
 import ProtectedRoute from "../components/ProtectedRoute";
-import ProductManagement from "../pages/admin/management/ProductManagement";
 
 const DashBoard = lazy(() => import("../pages/admin/Dashboard"));
 const Products = lazy(() => import("../pages/admin/Products"));
@@ -20,6 +19,9 @@ const TransactionManagement = lazy(
 );
 const DiscountManagement = lazy(
   () => import("../pages/admin/management/DiscountManagement"),
+);
+const ProductManagement = lazy(
+  () => import("../pages/admin/management/ProductManagement"),
 );
 const NewDiscount = lazy(() => import("../pages/admin/management/NewDiscount"));
 

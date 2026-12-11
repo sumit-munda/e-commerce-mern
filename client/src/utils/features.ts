@@ -1,15 +1,14 @@
-import { FetchBaseQueryError } from "@reduxjs/toolkit/query";
-import { MessageResponse } from "../types/api.types";
-import { SerializedError } from "@reduxjs/toolkit";
-import { NavigateFunction } from "react-router-dom";
+import type { SerializedError } from "@reduxjs/toolkit";
+import { type FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import toast from "react-hot-toast";
-import moment from "moment";
+import type { NavigateFunction } from "react-router-dom";
+import type { MessageResponse } from "../types/api.types";
 
 type ResType =
   | { data: MessageResponse }
   | { error: FetchBaseQueryError | SerializedError };
 
-const getErrorMessage = (
+export const getErrorMessage = (
   error: FetchBaseQueryError | SerializedError,
 ): string => {
   if ("status" in error) {
@@ -52,27 +51,20 @@ export const responseToast = (
 };
 
 export const getLastMonths = () => {
-  const currentDate = moment();
-  currentDate.date(1);
+  const currentDate = new Date();
 
-  const last6Months: string[] = [];
-  const last12Months: string[] = [];
-
-  for (let i = 0; i < 6; i++) {
-    const monthDate = currentDate.clone().subtract(i, "months");
-    const monthName = monthDate.format("MMMM");
-    last6Months.unshift(monthName);
-  }
-
-  for (let i = 0; i < 12; i++) {
-    const monthDate = currentDate.clone().subtract(i, "months");
-    const monthName = monthDate.format("MMMM");
-    last12Months.unshift(monthName);
-  }
+  const getMonths = (count: number): string[] =>
+    Array.from({ length: count }, (_, i) =>
+      new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth() - i,
+        1,
+      ).toLocaleString("en-US", { month: "long" }),
+    ).reverse();
 
   return {
-    last6Months,
-    last12Months,
+    last6Months: getMonths(6),
+    last12Months: getMonths(12),
   };
 };
 

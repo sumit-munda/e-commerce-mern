@@ -1,34 +1,75 @@
-import { useFetchData } from "6pp";
 import axios from "axios";
-import { FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import { FaSave, FaTicketAlt, FaTrash } from "react-icons/fa";
-import { useSelector } from "react-redux";
 import { useNavigate, useParams } from "react-router-dom";
 import AdminSidebar from "../../../components/admin/AdminSidebar";
 import { SkeletonLoader } from "../../../components/Loader";
-import { RootState, server } from "../../../redux/store";
-import { SingleDiscountResponse } from "../../../types/api.types";
+import server from "../../../config";
+import { useAppSelector } from "../../../redux/hooks";
+import type { SingleDiscountResponse } from "../../../types/api.types";
+import getAuthHeaders from "../../../utils/authHeaders";
 
 const DiscountManagement = () => {
-  const { user } = useSelector((state: RootState) => state.userReducer);
+  const { user } = useAppSelector((state) => state.userReducer);
   const { id } = useParams();
   const navigate = useNavigate();
 
-  const {
-    data,
-    loading: isLoading,
-    error,
-  } = useFetchData<SingleDiscountResponse>({
-    url: `${server}/api/v1/payment/coupons/${id}?id=${user?._id}`,
-    key: "discount-code",
-    dependencyProps: [user?._id || ""],
-  });
+  const [data, setData] = useState<SingleDiscountResponse>();
+  const [isLoading, setIsLoading] = useState(true);
 
   const [code, setCode] = useState("");
   const [amount, setAmount] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const fetchCoupon = async () => {
+      if (!id || !user?._id) {
+        setData(undefined);
+        setIsLoading(false);
+        return;
+      }
+
+      setIsLoading(true);
+
+      try {
+        const { data } = await axios.get<SingleDiscountResponse>(
+          `${server}/api/v1/payment/coupons/${id}?id=${user._id}`,
+          {
+            headers: await getAuthHeaders(),
+            withCredentials: true,
+          },
+        );
+
+        if (isActive) {
+          setData(data);
+        }
+      } catch (error) {
+        if (isActive) {
+          setData(undefined);
+
+          const message = axios.isAxiosError(error)
+            ? error.response?.data?.message
+            : undefined;
+
+          toast.error(message || "UnaFble to load coupon details.");
+        }
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void fetchCoupon();
+
+    return () => {
+      isActive = false;
+    };
+  }, [id, user?._id]);
 
   useEffect(() => {
     if (data?.coupon) {
@@ -37,14 +78,10 @@ const DiscountManagement = () => {
     }
   }, [data]);
 
-  useEffect(() => {
-    if (error) {
-      toast.error(error);
-    }
-  }, [error]);
-
   const submitHandler = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (isUpdating || isDeleting) return;
 
     const trimmedCode = code.trim();
     const discountAmount = Number(amount);
@@ -52,9 +89,12 @@ const DiscountManagement = () => {
     if (
       !trimmedCode ||
       !Number.isFinite(discountAmount) ||
-      discountAmount <= 0
+      discountAmount <= 0 ||
+      discountAmount > 100000
     ) {
-      toast.error("Enter a valid coupon code and discount amount.");
+      toast.error(
+        "Enter a valid coupon code and discount amount (₹0.01–₹100,000).",
+      );
       return;
     }
 
@@ -70,14 +110,21 @@ const DiscountManagement = () => {
         `${server}/api/v1/payment/coupons/${id}?id=${user._id}`,
         { code: trimmedCode, amount: discountAmount },
         {
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(await getAuthHeaders()),
+          },
           withCredentials: true,
         },
       );
 
       if (data.success) {
         toast.success(data.message);
-        navigate("/admin/discounts");
+        navigate("/admin/discounts", {
+          state: { refreshDiscounts: true },
+        });
+      } else {
+        toast.error(data.message || "Unable to update coupon.");
       }
     } catch (error) {
       const message = axios.isAxiosError(error)
@@ -91,7 +138,7 @@ const DiscountManagement = () => {
   };
 
   const deleteHandler = async () => {
-    if (!user?._id || !id || isDeleting) return;
+    if (!user?._id || !id || isDeleting || isUpdating) return;
 
     const confirmed = window.confirm(
       `Are you sure you want to delete coupon "${code}"?`,
@@ -104,12 +151,16 @@ const DiscountManagement = () => {
     try {
       const { data } = await axios.delete(
         `${server}/api/v1/payment/coupons/${id}?id=${user._id}`,
-        { withCredentials: true },
+        { headers: await getAuthHeaders(), withCredentials: true },
       );
 
       if (data.success) {
         toast.success(data.message);
-        navigate("/admin/discounts");
+        navigate("/admin/discounts", {
+          state: { refreshDiscounts: true },
+        });
+      } else {
+        toast.error(data.message || "The operation could not be completed.");
       }
     } catch (error) {
       const message = axios.isAxiosError(error)

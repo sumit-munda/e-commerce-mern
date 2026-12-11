@@ -5,7 +5,7 @@ import react from "@vitejs/plugin-react-swc";
 export default defineConfig({
   plugins: [react()],
   build: {
-    chunkSizeWarningLimit: 1000, // or any size in KB
+    chunkSizeWarningLimit: 1000,
   },
   preview: {
     host: '0.0.0.0',
